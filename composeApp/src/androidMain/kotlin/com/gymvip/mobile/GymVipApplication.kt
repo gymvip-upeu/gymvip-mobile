@@ -1,6 +1,8 @@
 package com.gymvip.mobile
 
 import android.app.Application
+import android.content.Context
+import android.os.Build
 import com.google.firebase.FirebaseApp
 import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
@@ -25,11 +27,29 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.disk.DiskCache
+import coil3.gif.AnimatedImageDecoder
+import coil3.gif.GifDecoder
+import okio.Path.Companion.toOkioPath
 
-open class GymVipApplication : Application() {
+open class GymVipApplication : Application(), SingletonImageLoader.Factory {
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     protected open fun createClientEngine(): HttpClientEngine? = null
+
+    override fun newImageLoader(context: Context): ImageLoader = ImageLoader.Builder(context)
+        .components {
+            if (Build.VERSION.SDK_INT >= 28) add(AnimatedImageDecoder.Factory()) else add(GifDecoder.Factory())
+        }
+        .diskCache {
+            DiskCache.Builder()
+                .directory(context.cacheDir.resolve("gymvip-exercise-media").toOkioPath())
+                .maxSizeBytes(48L * 1024L * 1024L)
+                .build()
+        }
+        .build()
 
     override fun onCreate() {
         super.onCreate()

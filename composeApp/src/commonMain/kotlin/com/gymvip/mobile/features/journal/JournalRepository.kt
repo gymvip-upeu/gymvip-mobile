@@ -21,6 +21,15 @@ class JournalRepository(private val database: GymVipDatabase) {
     private val key = "journal_entries_v1_json"
     private fun checkAccount(accountId: String) { require(accountId.isNotBlank()) { "Inicia sesión para abrir tu bitácora." } }
     private fun raw(accountId: String, key: String) = database.gymVipDatabaseQueries.selectPreference(accountId, key).executeAsOneOrNull()
+    suspend fun weeklyGoal(accountId: String): Int = withContext(Dispatchers.Default) {
+        checkAccount(accountId)
+        raw(accountId, "journal_weekly_goal")?.toIntOrNull()?.coerceIn(1, 7) ?: 3
+    }
+    suspend fun setWeeklyGoal(accountId: String, goal: Int) = withContext(Dispatchers.Default) {
+        checkAccount(accountId)
+        require(goal in 1..7)
+        database.gymVipDatabaseQueries.upsertPreference(accountId, "journal_weekly_goal", goal.toString())
+    }
     private fun entries(accountId: String): List<JournalEntry> {
         checkAccount(accountId)
         return raw(accountId, key)?.let { json.decodeFromString<List<JournalEntry>>(it) } ?: emptyList()

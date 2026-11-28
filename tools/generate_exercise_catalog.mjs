@@ -20,7 +20,7 @@ export const translations = {
     abdominals: 'Abdominales', abductors: 'Abductores', adductors: 'Aductores', arms: 'Brazos',
     back: 'Espalda', calves: 'Pantorrillas', cardio: 'Cardio', chest: 'Pecho', core: 'Zona media',
     forearms: 'Antebrazos', full_body: 'Cuerpo completo', glutes: 'Glúteos', hamstrings: 'Isquiotibiales',
-    shoulders: 'Hombros', thighs: 'Muslos', waist: 'Zona media', 'upper arms': 'Brazos',
+    shoulders: 'Hombros', thighs: 'Muslos', waist: 'Zona media', neck: 'Cuello', 'upper arms': 'Brazos',
     'lower arms': 'Antebrazos', 'upper legs': 'Piernas', 'lower legs': 'Pantorrillas',
   },
   equipment: {
@@ -31,6 +31,10 @@ export const translations = {
     'roller': 'Rodillo', 'rope': 'Cuerda', 'bench': 'Banco', 'chair': 'Silla', 'box': 'Cajón',
     'bosu ball': 'Bosu', 'resistance band': 'Banda elástica', 'suspension': 'Suspensión',
     'assisted': 'Asistido', 'trap bar': 'Barra hexagonal', 'wheel roller': 'Rueda abdominal',
+    'sled machine': 'Máquina de trineo', 'upper body ergometer': 'Ergómetro de tren superior',
+    'skierg machine': 'Máquina de esquí', 'stationary bike': 'Bicicleta estática',
+    tire: 'Neumático', 'elliptical machine': 'Elíptica', 'stepmill machine': 'Escaladora',
+    hammer: 'Máquina Hammer Strength',
   },
   muscle: {
     abs: 'Abdominales', abductors: 'Abductores', adductors: 'Aductores', biceps: 'Bíceps',
@@ -42,12 +46,24 @@ export const translations = {
     'obliques': 'Oblicuos', 'rotator cuff': 'Manguito rotador', 'wrists': 'Muñecas',
     waist: 'Zona media', 'upper legs': 'Piernas', 'lower legs': 'Pantorrillas',
     'upper arms': 'Brazos', 'lower arms': 'Antebrazos', shoulders: 'Hombros',
-    chest: 'Pecho', back: 'Espalda', 'full body': 'Cuerpo completo',
+    chest: 'Pecho', back: 'Espalda', 'full body': 'Cuerpo completo', quadriceps: 'Cuádriceps',
+    'cardiovascular system': 'Sistema cardiovascular', 'ankle stabilizers': 'Estabilizadores del tobillo',
+    ankles: 'Tobillos', trapezius: 'Trapecios', deltoids: 'Deltoides', core: 'Zona media',
+    rhomboids: 'Romboides', 'wrist flexors': 'Flexores de muñeca', 'wrist extensors': 'Extensores de muñeca',
+    'latissimus dorsi': 'Dorsal ancho', abdominals: 'Abdominales', soleus: 'Sóleo', hands: 'Manos',
   },
 };
 
 // Hand-reviewed Spanish names for the exercises most likely to appear in existing routines.
 export const nameOverrides = {
+  '3 4 sit up': 'Abdominal 3/4',
+  '45 side bend': 'Inclinación lateral de tronco a 45°',
+  'air bike': 'Bicicleta estática',
+  'all fours squad stretch': 'Estiramiento en cuadrupedia',
+  'alternate heel touchers': 'Toques alternos de talón',
+  'archer pull up': 'Dominada arquero',
+  'barbell press sit up': 'Abdominal con barra',
+  'rocky pull up pulldown': 'Dominada Rocky al pecho',
   'barbell full squat': 'Sentadilla libre con barra',
   'barbell bench press': 'Press de banca plano con barra',
   'cable lat pulldown full range of motion': 'Jalón al pecho en polea',
@@ -70,6 +86,11 @@ export const nameOverrides = {
   'dumbbell romanian deadlift': 'Peso muerto rumano con mancuernas',
   'dumbbell one arm shoulder press': 'Press de hombros a una mano con mancuerna',
   'dumbbell one arm shoulder press v 2': 'Press de hombros a una mano con mancuerna (variante)',
+  'barbell clean and press': 'Cargada y press con barra',
+  'band horizontal pallof press': 'Press Pallof horizontal con banda',
+  'band vertical pallof press': 'Press Pallof vertical con banda',
+  'behind head chest stretch': 'Estiramiento de pecho detrás de la cabeza',
+  'back pec stretch': 'Estiramiento de espalda y pectoral',
   'barbell front squat': 'Sentadilla frontal con barra',
   'barbell incline bench press': 'Press inclinado con barra',
   'barbell decline bench press': 'Press declinado con barra',
@@ -99,6 +120,35 @@ const wordTranslations = {
   'rope': 'cuerda', 'plate': 'disco', 'stability': 'estabilidad', 'ball': 'balón',
   'medicine': 'medicinal', 'step': 'paso', 'box': 'cajón', 'with': 'con', 'and': 'y',
   'to': 'a', 'from': 'desde', 'on': 'sobre', 'the': '', 'v.': 'variante',
+  'exercise': 'ejercicio', 'stretch': 'estiramiento', 'glutes': 'glúteos', 'gluteus': 'glúteo',
+  'piriformis': 'piriforme', 'quads': 'cuádriceps', 'quad': 'cuádriceps', 'calves': 'pantorrillas',
+  'calf': 'pantorrilla', 'bicep': 'bíceps', 'tricep': 'tríceps', 'wrist': 'muñeca',
+  'wrists': 'muñecas', 'pectoral': 'pectoral', 'pectoralis': 'pectoral', 'major': 'mayor',
+  'adductor': 'aductor', 'adductors': 'aductores', 'rectus': 'recto', 'femoris': 'femoral',
+  'prone': 'boca abajo', 'supine': 'boca arriba', 'male': 'para hombres', 'female': 'para mujeres',
+  'lever': 'palanca', 'exercise': 'ejercicio', 'wrist': 'muñeca', 'hand': 'mano', 'hands': 'manos',
+  'wall': 'pared', 'against': 'contra', 'extended': 'extendido', 'circles': 'círculos',
+  'knee': 'rodilla', 'knees': 'rodillas', 'toe': 'punta del pie', 'foot': 'pie', 'feet': 'pies',
+  'twist': 'rotación', 'twisting': 'con giro', 'jump': 'salto', 'hanging': 'colgado',
+  'sled': 'trineo', 'weighted': 'con peso', 'straight': 'recto', 'high': 'alto', 'low': 'bajo',
+  'full': 'completo', 'half': 'medio', 'behind': 'detrás', 'head': 'cabeza', 'upright': 'vertical',
+  'floor': 'suelo', 'chair': 'silla', 'run': 'carrera', 'cross': 'cruzado', 'cross-over': 'cruzado',
+  'adduction': 'aducción', 'abduction': 'abducción', 'glute': 'glúteo', 'hamstring': 'isquiotibial',
+  'hamstrings': 'isquiotibiales', 'delt': 'deltoides', 'delts': 'deltoides', 'lat': 'dorsal',
+  'lower': 'inferior', 'upper': 'superior', 'neutral': 'neutro', 'inverse': 'inverso',
+  'forward': 'hacia delante', 'support': 'apoyo', 'attachment': 'accesorio', 'palm': 'palma',
+  'palms': 'palmas', 'elbow': 'codo', 'muscle': 'músculo', 'lift': 'elevación', 'throw': 'lanzamiento',
+  'windmill': 'molino', 'balance': 'equilibrio', 'burpee': 'burpee', 'planche': 'plancha',
+  'archer': 'arquero', 'russian': 'ruso', 'pallof': 'Pallof', 'arnold': 'Arnold',
+  'romanian': 'rumano', 'french': 'francés', 'zercher': 'Zercher', 'bradford': 'Bradford',
+  'zottman': 'Zottman', 'bosu': 'Bosu', 'spider': 'araña', 'frog': 'rana', 'donkey': 'burro',
+  'jack': 'tijera', 'v-bar': 'barra V', 'pov': 'vista', 'palms': 'palmas', 'self': 'propio',
+  'fixed': 'fijo', 'stance': 'posición', 'raised': 'elevado', 'reach': 'alcance', 'pose': 'postura',
+  'pelvic': 'pélvico', 'tilt': 'inclinación', 'oblique': 'oblicuo', 'scapula': 'escápula',
+  'flexor': 'flexor', 'flexors': 'flexores', 'circular': 'circular', 'circles': 'círculos',
+  'between': 'entre', 'through': 'a través', 'drop': 'descenso', 'stiff': 'rígido',
+  'suspended': 'suspendido', 'wheel': 'rueda', 'roller': 'rodillo', 'double': 'doble',
+  'extended': 'extendido', 'chin': 'barbilla', 'chin-up': 'dominada supina',
 };
 
 function normalizeEnglish(value) {
@@ -108,8 +158,124 @@ function normalizeEnglish(value) {
 export function translateName(name) {
   const normalized = normalizeEnglish(name);
   if (nameOverrides[normalized]) return nameOverrides[normalized];
-  return normalized.split(' ').map((word) => wordTranslations[word] ?? word)
-    .filter(Boolean).join(' ').replace(/\s+/g, ' ').replace(/^./, (m) => m.toLocaleUpperCase('es'));
+
+  let remaining = normalized;
+  let equipment = '';
+  const equipmentRules = [
+    [/\bleverage machine\b/g, 'en máquina de palanca'],
+    [/\bsmith machine\b/g, 'en máquina Smith'],
+    [/\bolympic barbell\b|\bbarbell\b/g, 'con barra'],
+    [/\bdumbbell\b/g, 'con mancuernas'],
+    [/\b(?:resistance )?band\b/g, 'con banda elástica'],
+    [/\bkettlebell\b/g, 'con pesa rusa'],
+    [/\b(?:body weight|bodyweight)\b/g, 'con peso corporal'],
+    [/\bcable\b/g, 'en polea'],
+    [/\b(?:stability|medicine) ball\b/g, 'con balón'],
+    [/\bexercise ball\b/g, 'con balón de ejercicio'],
+    [/\bez barbell\b/g, 'con barra Z'],
+  ];
+  for (const [pattern, label] of equipmentRules) {
+    if (pattern.test(remaining)) {
+      remaining = remaining.replace(pattern, ' ');
+      equipment = label;
+      break;
+    }
+  }
+
+  const suffixes = [];
+  const phraseRules = [
+    [/\b(?:one|single) arm\b/g, 'a una mano'],
+    [/\btwo arm\b/g, 'con ambos brazos'],
+    [/\b(?:one|single) leg\b/g, 'a una pierna'],
+    [/\bwide grip\b/g, 'con agarre amplio'],
+    [/\bclose grip\b/g, 'con agarre cerrado'],
+    [/\bnarrow grip\b/g, 'con agarre estrecho'],
+    [/\bparallel grip\b/g, 'con agarre paralelo'],
+    [/\bunderhand\b/g, 'con agarre supino'],
+    [/\boverhand\b/g, 'con agarre prono'],
+    [/\bbehind (?:the )?neck\b/g, 'tras nuca'],
+    [/\bfull range of motion\b/g, ''],
+    [/\b(?:alternating|alternate)\b/g, 'alternado'],
+    [/\b(?:incline|inclined)\b/g, 'inclinado'],
+    [/\bdecline\b/g, 'declinado'],
+    [/\bfront\b/g, 'frontal'],
+    [/\brear\b/g, 'posterior'],
+    [/\bside\b/g, 'lateral'],
+    [/\bseated\b|\bsitting\b/g, 'sentado'],
+    [/\bstanding\b/g, 'de pie'],
+    [/\blying\b/g, 'acostado'],
+    [/\bkneeling\b/g, 'arrodillado'],
+    [/\bbent over\b|\bbent-over\b/g, 'inclinado'],
+    [/\bhammer\b/g, 'martillo'],
+    [/\bconcentration\b/g, 'de concentración'],
+    [/\bpreacher\b/g, 'predicador'],
+    [/\breverse\b/g, 'invertido'],
+    [/\boverhead\b/g, 'sobre la cabeza'],
+    [/\bvertical\b/g, 'vertical'],
+    [/\bhorizontal\b/g, 'horizontal'],
+    [/\bassisted\b/g, 'asistido'],
+    [/\ball fours\b/g, 'en cuadrupedia'],
+    [/\bside lying\b|\bside-lying\b/g, 'de lado'],
+    [/\bfront lying\b|\bprone lying\b/g, 'boca abajo'],
+  ];
+  for (const [pattern, label] of phraseRules) {
+    if (pattern.test(remaining)) {
+      remaining = remaining.replace(pattern, ' ');
+      if (label) suffixes.push(label);
+    }
+  }
+
+  const movementRules = [
+    [/\bromanian deadlift\b/, 'Peso muerto rumano'],
+    [/\bhip thrust\b/, 'Empuje de cadera'],
+    [/\b(?:bench|chest) press\b/, 'Press de banca'],
+    [/\bshoulder press\b|\bmilitary press\b/, 'Press de hombros'],
+    [/\bleg press\b/, 'Prensa de piernas'],
+    [/\bfront squat\b/, 'Sentadilla frontal'],
+    [/\bhack squat\b/, 'Sentadilla hack'],
+    [/\bsquat\b/, 'Sentadilla'],
+    [/\bdeadlift\b/, 'Peso muerto'],
+    [/\blat pulldown\b|\bpulldown\b/, 'Jalón'],
+    [/\bpull[ -]?up\b/, 'Dominada'],
+    [/\bpush[ -]?up\b/, 'Flexión de brazos'],
+    [/\bcalf raise\b/, 'Elevación de pantorrillas'],
+    [/\blateral raise\b/, 'Elevación lateral'],
+    [/\bfront raise\b/, 'Elevación frontal'],
+    [/\brow\b/, 'Remo'],
+    [/\bpress\b/, 'Press'],
+    [/\bcurl\b/, 'Curl'],
+    [/\btriceps pushdown\b|\bpushdown\b/, 'Extensión de tríceps'],
+    [/\bextension\b/, 'Extensión'],
+    [/\b(?:fly|flye)\b/, 'Apertura'],
+    [/\bsit[ -]?up\b/, 'Abdominal'],
+    [/\bcrunch\b/, 'Abdominal'],
+    [/\bplank\b/, 'Plancha'],
+    [/\blunge\b/, 'Zancada'],
+    [/\bdip\b/, 'Fondo'],
+    [/\bshrug\b/, 'Encogimiento de hombros'],
+    [/\bkickback\b/, 'Patada hacia atrás'],
+    [/\brotation\b/, 'Rotación'],
+    [/\bpullover\b/, 'Pull-over'],
+    [/\bcrossover\b/, 'Cruce de poleas'],
+    [/\bbridge\b/, 'Puente'],
+    [/\bstretch\b/, 'Estiramiento'],
+    [/\bswing\b/, 'Balanceo'],
+    [/\bstep up\b/, 'Subida al cajón'],
+    [/\bclean\b/, 'Cargada'],
+    [/\bsnatch\b/, 'Arranque'],
+  ];
+  const movement = movementRules.find(([pattern]) => pattern.test(remaining));
+  if (movement) {
+    remaining = remaining.replace(movement[0], ' ');
+    const residual = remaining.split(' ').filter((word) => word && !['the', 'with', 'on', 'to', 'and', 'v'].includes(word));
+    const translatedResidual = residual.map((word) => wordTranslations[word] ?? word).filter(Boolean);
+    const qualifiers = [...new Set([...translatedResidual, ...suffixes])];
+    return [movement[1], ...qualifiers, equipment].filter(Boolean).join(' ').replace(/^./, (m) => m.toLocaleUpperCase('es'));
+  }
+
+  const fallback = normalized.split(' ').map((word) => wordTranslations[word] ?? word)
+    .filter(Boolean).join(' ').replace(/\s+/g, ' ');
+  return fallback.replace(/^./, (m) => m.toLocaleUpperCase('es'));
 }
 
 function translated(map, value) {

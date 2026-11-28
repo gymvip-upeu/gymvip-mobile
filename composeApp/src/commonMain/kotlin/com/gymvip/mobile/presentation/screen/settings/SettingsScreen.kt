@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Security
@@ -84,6 +85,7 @@ internal fun SettingsScreen(
     onAccountSecurity: () -> Unit,
     onPermissions: () -> Unit,
     onAppearance: () -> Unit,
+    onExerciseCredits: () -> Unit,
     onTermsAndPrivacy: () -> Unit,
     onLogout: () -> Unit
 ) {
@@ -99,6 +101,9 @@ internal fun SettingsScreen(
         }
         SettingsSection("Apariencia") {
             SettingsRow("Tema de la aplicación", Icons.Outlined.Palette, onAppearance)
+        }
+        SettingsSection("Entrenamiento") {
+            SettingsRow("Créditos del catálogo de ejercicios", Icons.Outlined.FitnessCenter, onExerciseCredits)
         }
         val scope = rememberCoroutineScope()
         var resetHelpFeedback by remember { mutableStateOf<String?>(null) }

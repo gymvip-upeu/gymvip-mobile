@@ -7,12 +7,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.gymvip.mobile.features.training.WorkoutRoutineDto
 import com.gymvip.mobile.presentation.component.VipTopAppBar
@@ -21,6 +27,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import kotlinx.datetime.*
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JournalScreen(accountId: String, memberName: String, repository: JournalRepository, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -37,6 +44,9 @@ fun JournalScreen(accountId: String, memberName: String, repository: JournalRepo
     var savingEntry by remember(accountId) { mutableStateOf(false) }
     var deleteId by remember(accountId) { mutableStateOf<String?>(null) }
     var tab by remember(accountId) { mutableStateOf(0) }
+    var weeklyGoal by remember(accountId) { mutableStateOf(3) }
+    var unlockedAchievements by remember(accountId) { mutableStateOf<List<JournalAchievement>>(emptyList()) }
+    var showAchievementDialog by remember(accountId) { mutableStateOf(false) }
     var month by remember(accountId) { mutableStateOf(LocalDate(journalToday().year, journalToday().monthNumber, 1)) }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(accountId, revision) {
@@ -49,12 +59,12 @@ fun JournalScreen(accountId: String, memberName: String, repository: JournalRepo
         catch (e: Exception) { error = "No se pudo leer tu bitácora. Tus datos se conservan. Intenta de nuevo." }
         finally { loading = false }
     }
+    LaunchedEffect(accountId) { weeklyGoal = runCatching { repository.weeklyGoal(accountId) }.getOrDefault(3) }
     val day = days.firstOrNull { it.date == selectedDate } ?: JournalDay(selectedDate ?: journalToday().toString(), emptyList(), emptyList())
     fun back() { if (!savingEntry) when { sharing -> sharing = false; form -> form = false; selectedDate != null -> selectedDate = null; else -> onBack() } }
     AppBackHandler(enabled = true) { back() }
     Scaffold(topBar = { VipTopAppBar(title = if (sharing) "Compartir mi día" else "Mi Bitácora") }, snackbarHost = { SnackbarHost(snackbar) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
-            TextButton(onClick = { back() }, enabled = !savingEntry) { Text("‹ Volver") }
             warnings.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             when {
                 loading -> CircularProgressIndicator()
@@ -65,7 +75,15 @@ fun JournalScreen(accountId: String, memberName: String, repository: JournalRepo
                     savingEntry = true
                     scope.launch {
                         val message = try {
+                            val previousAchievements = journalAchievements(days).filter { it.unlocked }.map { it.id }.toSet()
                             repository.save(accountId, entry)
+                            val refreshed = repository.snapshot(accountId)
+                            val newlyUnlocked = journalAchievements(refreshed.days).filter { it.unlocked && it.id !in previousAchievements }
+                            days = refreshed.days
+                            routines = refreshed.routines
+                            warnings = refreshed.warnings
+                            unlockedAchievements = newlyUnlocked
+                            showAchievementDialog = newlyUnlocked.isNotEmpty()
                             form = false; selectedDate = entry.date; revision++
                             "Registro guardado en este dispositivo"
                         } catch (e: CancellationException) { throw e }
@@ -73,23 +91,6 @@ fun JournalScreen(accountId: String, memberName: String, repository: JournalRepo
                         finally { savingEntry = false }
                         snackbar.showSnackbar(message)
                     }
-                }
-                selectedDate != null -> Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(day.date, style = MaterialTheme.typography.headlineSmall)
-                    Text("${day.seconds / 60} min · ${day.volume.toLong()} kg de volumen")
-                    if (!day.hasActivity) Text("Este día aún no tiene registros. Puedes agregar cómo te fue.")
-                    day.sessions.forEach { session -> JournalPanel { Text("Sesión de rutina", color = MaterialTheme.colorScheme.primary); Text(session.title, style = MaterialTheme.typography.titleMedium); Text("${session.seconds / 60} min · ${session.volume.toLong()} kg · Solo lectura") } }
-                    day.entries.forEach { entry -> JournalPanel {
-                        Text("${entry.type} · ${entry.startTime} · ${entry.durationMinutes} min", style = MaterialTheme.typography.titleMedium)
-                        Text(entry.muscles.joinToString(" · "))
-                        Text("Energía ${entry.energy}/5 · Esfuerzo ${entry.effort}/5")
-                        listOf("Qué hice" to entry.whatIDid, "Cómo me sentí" to entry.howIFelt, "Objetivo" to entry.whyGoal, "Notas" to entry.notes).filter { it.second.isNotBlank() }.forEach { Text("${it.first}: ${it.second}") }
-                        entry.exercises.forEach { Text("${it.name}: ${it.sets} × ${it.reps} · ${it.kg} kg") }
-                        Row { TextButton(onClick = { editing = entry; form = true }) { Text("Editar") }; TextButton(onClick = { deleteId = entry.id }) { Text("Eliminar") } }
-                    } }
-                    Button(onClick = { editing = null; form = true }, enabled = LocalDate.parse(day.date) <= journalToday(), modifier = Modifier.fillMaxWidth()) { Text("Agregar registro") }
-                    OutlinedButton(onClick = { sharing = true }, enabled = day.hasActivity, modifier = Modifier.fillMaxWidth()) { Text("Compartir mi día") }
-                    Spacer(Modifier.height(24.dp))
                 }
                 else -> {
                     TabRow(selectedTabIndex = tab) { listOf("Calendario", "Evolución").forEachIndexed { index, label -> Tab(selected = tab == index, onClick = { tab = index }, text = { Text(label) }) } }
@@ -99,10 +100,40 @@ fun JournalScreen(accountId: String, memberName: String, repository: JournalRepo
                         Text("Registra lo que hiciste y cómo te sentiste. Disponible sin conexión.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         val stats = journalStats(days, month)
                         val streak = journalStreak(days.map { LocalDate.parse(it.date) }.toSet(), journalToday())
+                        val weeklyCount = journalWeeklyActivityCount(days, journalToday())
                         JournalPanel {
-                            Text("Racha actual: $streak ${if (streak == 1) "día" else "días"}", style = MaterialTheme.typography.titleMedium)
-                            Text("${stats.days} ${if (stats.days == 1) "día entrenado" else "días entrenados"} · ${stats.minutes / 60} h ${stats.minutes % 60} min")
-                            Text("Promedio: ${stats.averageMinutes} min por día entrenado")
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                JournalGoalRing((weeklyCount.toFloat() / weeklyGoal).coerceIn(0f, 1f), "$weeklyCount/$weeklyGoal")
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("Tu constancia", style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                    Text("Racha actual: $streak ${if (streak == 1) "día" else "días"}")
+                                    Text("${stats.days} ${if (stats.days == 1) "día entrenado" else "días entrenados"} · ${stats.minutes / 60} h ${stats.minutes % 60} min", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Meta semanal: $weeklyGoal ${if (weeklyGoal == 1) "día" else "días"}", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                                IconButton(onClick = {
+                                    val next = (weeklyGoal - 1).coerceAtLeast(1)
+                                    weeklyGoal = next
+                                    scope.launch { runCatching { repository.setWeeklyGoal(accountId, next) }.onFailure { snackbar.showSnackbar("No se pudo guardar la meta.") } }
+                                }, enabled = weeklyGoal > 1) { Icon(Icons.Outlined.Remove, contentDescription = "Reducir meta semanal") }
+                                IconButton(onClick = {
+                                    val next = (weeklyGoal + 1).coerceAtMost(7)
+                                    weeklyGoal = next
+                                    scope.launch { runCatching { repository.setWeeklyGoal(accountId, next) }.onFailure { snackbar.showSnackbar("No se pudo guardar la meta.") } }
+                                }, enabled = weeklyGoal < 7) { Icon(Icons.Outlined.Add, contentDescription = "Aumentar meta semanal") }
+                            }
+                            Text("Promedio: ${stats.averageMinutes} min por día entrenado", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text("Logros", style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            journalAchievements(days).forEach { achievement ->
+                                AssistChip(
+                                    onClick = { unlockedAchievements = listOf(achievement); showAchievementDialog = true },
+                                    label = { Text(if (achievement.unlocked) "✓ ${achievement.title}" else "○ ${achievement.title}") },
+                                    enabled = true
+                                )
+                            }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = { month = month.minus(1, DateTimeUnit.MONTH) }) { Text("‹ Anterior") }
@@ -116,10 +147,19 @@ fun JournalScreen(accountId: String, memberName: String, repository: JournalRepo
                             repeat(7) { col ->
                                 val n = row * 7 + col - offset + 1
                                 val date = if (n in 1..count) LocalDate(month.year, month.monthNumber, n) else null
-                                val active = days.any { it.date == date?.toString() && it.hasActivity }
-                                val bg = if (date == journalToday()) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
-                                Box(Modifier.weight(1f).heightIn(min = 48.dp).background(bg).then(if (date != null) Modifier.clickable { selectedDate = date.toString() } else Modifier), contentAlignment = Alignment.Center) {
-                                    if (date != null) Text("$n${if (active) " •" else ""}", color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                                val matchingDay = date?.let { target -> days.firstOrNull { it.date == target.toString() } }
+                                val level = journalHeatLevel(matchingDay)
+                                val color = if (date == journalToday()) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+                                Box(
+                                    Modifier.weight(1f).heightIn(min = 48.dp).padding(2.dp).clip(RoundedCornerShape(10.dp))
+                                        .background(if (level > 0) MaterialTheme.colorScheme.primary.copy(alpha = (0.14f + level * 0.16f).coerceAtMost(0.78f)) else color)
+                                        .then(if (date != null) Modifier.clickable { selectedDate = date.toString() } else Modifier),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (date != null) Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                        Text("$n", color = if (level >= 3) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                                        if (level > 0) Box(Modifier.size(4.dp).clip(RoundedCornerShape(50)).background(if (level >= 3) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary))
+                                    }
                                 }
                             }
                         }
@@ -131,10 +171,62 @@ fun JournalScreen(accountId: String, memberName: String, repository: JournalRepo
             }
         }
     }
+    if (selectedDate != null && !form && !sharing) {
+        ModalBottomSheet(onDismissRequest = { selectedDate = null }) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(day.date, style = MaterialTheme.typography.headlineSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                Text("${day.seconds / 60} min · ${day.volume.toLong()} kg de volumen", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!day.hasActivity) Text("Este día aún no tiene registros. Puedes agregar cómo te fue.")
+                day.sessions.forEach { session -> JournalPanel {
+                    Text("Sesión de Entreno", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                    Text(session.title, style = MaterialTheme.typography.titleMedium)
+                    Text("${session.seconds / 60} min · ${session.volume.toLong()} kg · Solo lectura", style = MaterialTheme.typography.bodySmall)
+                } }
+                day.entries.forEach { entry -> JournalPanel {
+                    Text("${entry.type} · ${entry.startTime} · ${entry.durationMinutes} min", style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                    if (entry.muscles.isNotEmpty()) Text(entry.muscles.joinToString(" · "), color = MaterialTheme.colorScheme.primary)
+                    Text("Energía ${entry.energy}/5 · Esfuerzo ${entry.effort}/5")
+                    listOf("Qué hice" to entry.whatIDid, "Cómo me sentí" to entry.howIFelt, "Objetivo" to entry.whyGoal, "Notas" to entry.notes)
+                        .filter { it.second.isNotBlank() }.forEach { (label, value) -> Text("$label: $value") }
+                    entry.exercises.forEach { Text("${it.name}: ${it.sets} × ${it.reps} · ${it.kg} kg", style = MaterialTheme.typography.bodySmall) }
+                    Row {
+                        TextButton(onClick = { editing = entry; form = true }) { Text("Editar") }
+                        TextButton(onClick = { deleteId = entry.id }) { Text("Eliminar") }
+                    }
+                } }
+                Button(onClick = { editing = null; form = true }, enabled = runCatching { LocalDate.parse(day.date) <= journalToday() }.getOrDefault(false), modifier = Modifier.fillMaxWidth()) { Text("Agregar registro") }
+                OutlinedButton(onClick = { sharing = true }, enabled = day.hasActivity, modifier = Modifier.fillMaxWidth()) { Text("Compartir mi día") }
+                Spacer(Modifier.height(20.dp))
+            }
+        }
+    }
+    if (showAchievementDialog && unlockedAchievements.isNotEmpty()) AlertDialog(
+        onDismissRequest = { showAchievementDialog = false },
+        title = { Text(if (unlockedAchievements.size == 1) "¡Logro desbloqueado!" else "¡Nuevos logros!") },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { unlockedAchievements.forEach { achievement ->
+            Text(achievement.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Text(achievement.description)
+        } } },
+        confirmButton = { TextButton(onClick = { showAchievementDialog = false }) { Text("Continuar") } }
+    )
     if (deleteId != null) AlertDialog(onDismissRequest = { deleteId = null }, title = { Text("¿Eliminar este registro?") }, text = { Text("Esta acción elimina solo el registro manual de tu bitácora.") }, confirmButton = { TextButton(onClick = {
         val id = deleteId!!; deleteId = null
-        scope.launch { try { repository.delete(accountId, id); revision++; snackbar.showSnackbar("Registro eliminado") } catch (e: Exception) { snackbar.showSnackbar("No se pudo eliminar el registro") } }
+        scope.launch { try { repository.delete(accountId, id); selectedDate = null; revision++; snackbar.showSnackbar("Registro eliminado") } catch (e: Exception) { snackbar.showSnackbar("No se pudo eliminar el registro") } }
     }) { Text("Eliminar") } }, dismissButton = { TextButton(onClick = { deleteId = null }) { Text("Cancelar") } })
+}
+
+@Composable
+private fun JournalGoalRing(progress: Float, centerText: String) {
+    val progressColor = MaterialTheme.colorScheme.primary
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize().padding(5.dp)) {
+            val strokeWidth = 6.dp.toPx()
+            drawArc(trackColor, -90f, 360f, false, style = Stroke(strokeWidth))
+            drawArc(progressColor, -90f, 360f * progress, false, style = Stroke(strokeWidth))
+        }
+        Text(centerText, style = MaterialTheme.typography.labelMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+    }
 }
 
 internal val monthNames = listOf("Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre")

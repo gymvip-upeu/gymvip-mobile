@@ -21,9 +21,10 @@ import com.gymvip.mobile.di.AppContainer
 import com.gymvip.mobile.notification.syncPushRegistration
 import com.gymvip.mobile.features.gyms.GymsExplorerScreen
 import com.gymvip.mobile.features.reservations.ClassesReservationsScreen
-import com.gymvip.mobile.features.training.ExerciseCatalogScreen
-import com.gymvip.mobile.features.training.TrainingHubScreen
+import com.gymvip.mobile.features.training.TrainingExperienceScreen
 import com.gymvip.mobile.features.training.TrainingProgressScreen
+import com.gymvip.mobile.features.exercises.ExerciseLibraryScreen
+import com.gymvip.mobile.features.exercises.ExerciseCreditsScreen
 import com.gymvip.mobile.presentation.component.VipDrawerContent
 import com.gymvip.mobile.presentation.component.VipNavigationBar
 import com.gymvip.mobile.presentation.component.VipTopAppBar
@@ -184,6 +185,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
             NavDestination.GymExplorer -> if (authState.isAuthenticated) NavDestination.Main(MainTab.HOME) else NavDestination.Login
             NavDestination.MemberSignup -> NavDestination.Login
             NavDestination.ExerciseCatalog, NavDestination.TrainingProgress -> NavDestination.Main(MainTab.TRAINING)
+            NavDestination.ExerciseCredits -> NavDestination.Settings
             NavDestination.EditProfile, NavDestination.Preferences, NavDestination.Permissions,
             NavDestination.AccountSecurity -> NavDestination.Settings
             NavDestination.ConfirmEmail -> NavDestination.AccountSecurity
@@ -470,11 +472,16 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
 
             is NavDestination.ExerciseCatalog -> {
                 val accountId = authState.authenticatedProfile?.accountId ?: "public"
-                ExerciseCatalogScreen(
+                ExerciseLibraryScreen(
                     accountId = accountId,
-                    repository = AppContainer.enterpriseTrainingRepository,
+                    repository = AppContainer.exerciseCatalogRepository,
+                    trainingRepository = AppContainer.enterpriseTrainingRepository,
                     onBack = { currentDestination = NavDestination.Main(MainTab.TRAINING) }
                 )
+            }
+
+            is NavDestination.ExerciseCredits -> {
+                ExerciseCreditsScreen(onBack = { currentDestination = NavDestination.Settings })
             }
 
             is NavDestination.TrainingProgress -> {
@@ -523,6 +530,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                     onAccountSecurity = { currentDestination = NavDestination.AccountSecurity },
                     onPermissions = { currentDestination = NavDestination.Permissions },
                     onAppearance = { currentDestination = NavDestination.Preferences },
+                    onExerciseCredits = { currentDestination = NavDestination.ExerciseCredits },
                     onTermsAndPrivacy = { currentDestination = NavDestination.TermsAndPrivacy() },
                     onLogout = authViewModel::logout
                 )
@@ -755,9 +763,10 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                                     viewModel = membershipViewModel,
                                     userRoles = userRoles
                                 )
-                                MainTab.TRAINING -> if (!isStaff) TrainingHubScreen(
+                                MainTab.TRAINING -> if (!isStaff) TrainingExperienceScreen(
                                     accountId = accountId,
                                     repository = AppContainer.enterpriseTrainingRepository,
+                                    exerciseRepository = AppContainer.exerciseCatalogRepository,
                                     onOpenJournal = { currentDestination = NavDestination.Journal },
                                     onOpenWellnessPlanner = { currentDestination = NavDestination.WellnessPlanner },
                                     onOpenExercises = { currentDestination = NavDestination.ExerciseCatalog },

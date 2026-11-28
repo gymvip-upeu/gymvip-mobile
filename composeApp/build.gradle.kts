@@ -1,4 +1,5 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.gradle.api.tasks.Sync
 import java.util.Properties
 
 plugins {
@@ -11,6 +12,14 @@ plugins {
     alias(libs.plugins.googleServices) apply false
     alias(libs.plugins.firebaseCrashlytics) apply false
     alias(libs.plugins.firebasePerf) apply false
+}
+
+// Local demo media stays out of Git but can be bundled into a developer's local APK.
+val prepareExerciseDemoResources by tasks.registering(Sync::class) {
+    val demoMedia = rootProject.file("local-media")
+    from(demoMedia)
+    into(layout.projectDirectory.dir("src/commonMain/composeResources/files/exercise-demo"))
+    onlyIf { demoMedia.isDirectory }
 }
 
 val firebaseConfigPresent = listOf("google-services.json", "src/debug/google-services.json", "src/release/google-services.json")
@@ -79,6 +88,8 @@ kotlin {
             implementation(compose.ui)
             implementation(compose.components.resources)
             implementation(compose.components.uiToolingPreview)
+            implementation(libs.coil.compose)
+            implementation(libs.coil.network.ktor3)
 
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
@@ -106,6 +117,7 @@ kotlin {
             implementation(libs.androidx.camera.view)
             implementation(libs.mlkit.barcode.scanning)
             implementation(libs.ktor.client.okhttp)
+            implementation(libs.coil.gif)
             implementation(libs.sqldelight.android.driver)
             implementation(libs.kotlinx.coroutines.android)
 
@@ -155,6 +167,10 @@ kotlin {
             }
         }
     }
+}
+
+tasks.named("prepareComposeResourcesTaskForCommonMain") {
+    dependsOn(prepareExerciseDemoResources)
 }
 
 android {

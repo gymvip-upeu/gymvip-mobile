@@ -24,6 +24,7 @@ data class JournalDay(val date: String, val entries: List<JournalEntry>, val ses
 data class JournalMonthStats(val days: Int, val minutes: Long, val averageMinutes: Long, val volume: Double)
 data class StrengthPoint(val date: String, val estimatedMax: Double)
 data class JournalWeek(val start: String, val minutes: Long, val volume: Double)
+data class JournalAchievement(val id: String, val title: String, val description: String, val unlocked: Boolean)
 
 fun journalZone(): TimeZone = runCatching { TimeZone.currentSystemDefault() }.getOrElse { TimeZone.of("America/Lima") }
 fun journalToday(): LocalDate = Clock.System.now().toLocalDateTime(journalZone()).date
@@ -54,6 +55,32 @@ fun journalStreak(dates: Set<LocalDate>, today: LocalDate): Int {
     var count = 0
     while (cursor in dates) { count++; cursor = cursor.minus(1, DateTimeUnit.DAY) }
     return count
+}
+
+fun journalWeeklyActivityCount(days: List<JournalDay>, date: LocalDate): Int {
+    val weekStart = date.minus(date.dayOfWeek.isoDayNumber - 1, DateTimeUnit.DAY)
+    val weekEnd = weekStart.plus(6, DateTimeUnit.DAY)
+    return days.count { day ->
+        if (!day.hasActivity) false else runCatching { LocalDate.parse(day.date) in weekStart..weekEnd }.getOrDefault(false)
+    }
+}
+
+fun journalHeatLevel(day: JournalDay?): Int {
+    if (day == null || !day.hasActivity) return 0
+    val activityCount = day.entries.size + day.sessions.size
+    return activityCount.coerceIn(1, 4)
+}
+
+fun journalAchievements(days: List<JournalDay>, today: LocalDate = journalToday()): List<JournalAchievement> {
+    val activityDates = days.filter { it.hasActivity }.mapNotNull { runCatching { LocalDate.parse(it.date) }.getOrNull() }.toSet()
+    val count = activityDates.size
+    val streak = journalStreak(activityDates, today)
+    return listOf(
+        JournalAchievement("first", "Primer paso", "Guardaste tu primer día de entrenamiento.", count >= 1),
+        JournalAchievement("three-day", "Tres días", "Entrenaste en tres días distintos.", count >= 3),
+        JournalAchievement("streak-seven", "Semana constante", "Alcanzaste una racha de siete días.", streak >= 7),
+        JournalAchievement("ten-days", "Diez sesiones", "Tu bitácora ya registra diez días activos.", count >= 10)
+    )
 }
 
 fun journalStats(days: List<JournalDay>, month: LocalDate): JournalMonthStats {
