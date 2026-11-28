@@ -9,6 +9,12 @@ build/
 local.properties
 .kotlin/
 
+# Catálogo de ejercicios: el JSON metadata sí se versiona; clones y medios no.
+/local-media/
+/**/local-media/
+/exercises-dataset/
+/tools/.dataset-cache/
+
 # JVM / Compose Desktop distribución y artefactos locales
 composeApp/build/compose/
 composeApp/build/distributions/

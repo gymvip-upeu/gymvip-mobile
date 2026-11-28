@@ -61,6 +61,9 @@ object AppContainer : KoinComponent {
     lateinit var enterpriseTrainingRepository: com.gymvip.mobile.features.training.EnterpriseTrainingRepository
         private set
 
+    lateinit var exerciseCatalogRepository: com.gymvip.mobile.features.exercises.ExerciseCatalogRepository
+        private set
+
     lateinit var journalRepository: com.gymvip.mobile.features.journal.JournalRepository
         private set
 
@@ -122,6 +125,7 @@ object AppContainer : KoinComponent {
         legalConsentRepository = get<LegalConsentRepository>()
         configRepository = get<ConfigRepository>()
         enterpriseTrainingRepository = get<com.gymvip.mobile.features.training.EnterpriseTrainingRepository>()
+        exerciseCatalogRepository = get<com.gymvip.mobile.features.exercises.ExerciseCatalogRepository>()
 
         journalRepository = get<com.gymvip.mobile.features.journal.JournalRepository>()
         saasExperienceApi = get<com.gymvip.mobile.features.saas.SaasExperienceApi>()
