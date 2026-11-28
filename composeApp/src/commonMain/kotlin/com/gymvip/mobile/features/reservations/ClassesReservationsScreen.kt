@@ -1,5 +1,9 @@
 package com.gymvip.mobile.features.reservations
 
+import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -49,6 +53,8 @@ fun ClassesReservationsScreen(
     var classes by remember { mutableStateOf<List<GymClassDto>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var feedback by remember { mutableStateOf<String?>(null) }
+
+    var changingClass by remember { mutableStateOf<String?>(null) }
 
     suspend fun loadClasses() {
         loading = true
@@ -103,19 +109,26 @@ fun ClassesReservationsScreen(
                             if (!item.branchName.isNullOrBlank()) {
                                 Text(item.branchName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Text("Horario: ${item.startsAt.replace("T", " ").take(16)} (${item.durationMinutes} min)", style = MaterialTheme.typography.bodySmall)
+                            Text("Horario: ${formatClassTime(item.startsAt)} (${item.durationMinutes} min)", style = MaterialTheme.typography.bodySmall)
                             Text("Cupos disponibles: $available / ${item.capacity}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                             Spacer(modifier = Modifier.height(6.dp))
                             if (item.reservedByMe) {
-                                OutlinedButton(onClick = {
+                                Text(
+                                    if (item.myReservationStatus == "LISTA_ESPERA") "En lista de espera" else "Reserva confirmada",
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                OutlinedButton(enabled = changingClass == null, onClick = {
+                                    changingClass = item.id
                                     scope.launch {
                                         repository.cancelClass(item.id)
                                             .onSuccess { feedback = "Reserva cancelada."; loadClasses() }
                                             .onFailure { feedback = it.message }
+                                        changingClass = null
                                     }
-                                }, modifier = Modifier.fillMaxWidth()) { Text("Cancelar reserva") }
+                                }, modifier = Modifier.fillMaxWidth()) { Text(if (item.myReservationStatus == "LISTA_ESPERA") "Salir de lista de espera" else "Cancelar reserva") }
                             } else {
-                                Button(onClick = {
+                                Button(enabled = changingClass == null, onClick = {
+                                    changingClass = item.id
                                     scope.launch {
                                         repository.reserveClass(item.id)
                                             .onSuccess { res ->
@@ -124,6 +137,7 @@ fun ClassesReservationsScreen(
                                                 loadClasses()
                                             }
                                             .onFailure { feedback = it.message ?: "No se pudo completar la reserva." }
+                                        changingClass = null
                                     }
                                 }, modifier = Modifier.fillMaxWidth()) {
                                     Text(if (available > 0) "Reservar cupo" else "Unirse a lista de espera")
@@ -135,4 +149,10 @@ fun ClassesReservationsScreen(
             }
         }
     }
+}
+
+private fun formatClassTime(value: String): String {
+    val local = runCatching { Instant.parse(value).toLocalDateTime(TimeZone.of("America/Lima")).toString() }
+        .getOrDefault(value)
+    return local.replace('T', ' ').take(16)
 }

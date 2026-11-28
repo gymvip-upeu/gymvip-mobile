@@ -1,5 +1,6 @@
 package com.gymvip.mobile.data.remote.dto
 
+import com.gymvip.mobile.domain.model.normalizedAccountRoles
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -16,16 +17,28 @@ data class LoginRequestDto(
 
 @Serializable
 data class LoginResponseDto(
-    val token: String,
+    val token: String? = null,
     val id: String? = null,
     val accountId: String? = null,
-    val email: String,
+    val email: String = "",
     val roles: List<String> = emptyList(),
-    val expiresAt: String? = null
+    val expiresAt: String? = null,
+    val mfaRequired: Boolean = false,
+    val directoryOnly: Boolean = false,
+    val firstAccessPasswordRequired: Boolean = false,
+    val mfaEnrollmentRequired: Boolean = false,
+    val challengeToken: String? = null,
+    val message: String? = null
 ) {
     val resolvedAccountId: String
         get() = accountId ?: id ?: ""
 }
+
+@Serializable
+data class MfaLoginVerifyRequestDto(
+    val challengeToken: String,
+    val code: String
+)
 
 @Serializable
 data class ActivationRequestDto(
@@ -79,6 +92,9 @@ data class ErrorResponseDto(
 
 @Serializable
 data class CurrentUserDto(
+    val directoryOnly: Boolean = false,
+    val firstAccessPasswordRequired: Boolean = false,
+    val mfaEnrollmentRequired: Boolean = false,
     val email: String = "",
     val roles: List<JsonElement> = emptyList()
 ) {
@@ -88,5 +104,5 @@ data class CurrentUserDto(
             is JsonObject -> role["authority"]?.jsonPrimitive?.contentOrNull
             else -> null
         }
-    }.map { it.trim().uppercase().removePrefix("ROLE_") }.filter(String::isNotBlank).distinct()
+    }.normalizedAccountRoles()
 }

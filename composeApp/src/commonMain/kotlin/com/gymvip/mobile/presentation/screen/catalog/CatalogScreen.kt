@@ -46,6 +46,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -54,7 +55,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.input.KeyboardType
 import com.gymvip.mobile.domain.model.Product
-import com.gymvip.mobile.presentation.component.ContextualHelpCard
 import com.gymvip.mobile.presentation.screen.faq.receptionWhatsAppUrl
 import kotlinx.coroutines.CancellationException
 import com.gymvip.mobile.domain.model.ProductCategory
@@ -76,9 +76,12 @@ fun CatalogScreen(
     canPurchase: Boolean = false,
     cartCount: Int = 0,
     cartError: String? = null,
+    isRefreshingCart: Boolean = false,
+    onRetryCart: () -> Unit = {},
     onOpenCart: () -> Unit = {},
     onAddToCart: (Product) -> Unit = {}
 ) {
+    var sectionsExpanded by rememberSaveable { mutableStateOf(false) }
     val catalogState by catalogViewModel.uiState.collectAsState()
     val favoritesState by favoritesViewModel.uiState.collectAsState()
     LaunchedEffect(catalogViewModel) { catalogViewModel.refresh() }
@@ -92,67 +95,90 @@ fun CatalogScreen(
             isOffline = catalogState.errorMessage != null,
             pendingSyncCount = favoritesState.pendingCount
         )
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text("Catálogo", style = MaterialTheme.typography.headlineMedium)
-            Text("Explora suplementos y promociones disponibles en recepción.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+            Text("Suplementos", style = MaterialTheme.typography.headlineMedium)
+            Text(
+                "Productos y promociones disponibles en recepción.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
-        if (canPurchase) {
-            OutlinedButton(onClick = onOpenCart, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                Icon(Icons.Outlined.ShoppingCart, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Mi carrito · $cartCount ${if (cartCount == 1) "producto" else "productos"} · Pedidos")
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            TextButton(onClick = { sectionsExpanded = !sectionsExpanded }, modifier = Modifier.weight(1f)) {
+                val currentSection = when (catalogState.selectedSubTab) {
+                    1 -> "Promociones"
+                    2 -> "Favoritos (" + favoritesState.favorites.size + ")"
+                    else -> "Productos"
+                }
+                Text(if (sectionsExpanded) "Ocultar secciones" else "$currentSection ▾")
+            }
+            if (canPurchase) {
+                OutlinedButton(onClick = onOpenCart) {
+                    Icon(Icons.Outlined.ShoppingCart, contentDescription = "Carrito y pedidos")
+                    Spacer(Modifier.width(6.dp))
+                    Text(cartCount.toString())
+                }
             }
         }
-        cartError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp)) }
+        if (cartError != null) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text("No se pudo actualizar el carrito o tus pedidos. Puedes reintentar.", color = MaterialTheme.colorScheme.error)
+                OutlinedButton(onClick = onRetryCart, enabled = !isRefreshingCart) {
+                    Text(if (isRefreshingCart) "Actualizando…" else "Reintentar carrito")
+                }
+            }
+        }
 
-        ContextualHelpCard(
-            screenKey = "catalog_help",
-            title = "Catálogo y Suplementos",
-            description = "Explore suplementos, promociones vigentes y planes. Puede guardar favoritos para consultarlos sin conexión o contactar a recepción por WhatsApp."
-        )
-
-        TabRow(
-            selectedTabIndex = catalogState.selectedSubTab,
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.accentForeground,
-            indicator = { tabPositions ->
-                TabRowDefaults.SecondaryIndicator(
-                    modifier = Modifier.tabIndicatorOffset(tabPositions[catalogState.selectedSubTab]),
-                    color = MaterialTheme.colorScheme.accentForeground
+        if (sectionsExpanded) {
+            TabRow(
+                selectedTabIndex = catalogState.selectedSubTab,
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.accentForeground,
+                indicator = { tabPositions ->
+                    TabRowDefaults.SecondaryIndicator(
+                        modifier = Modifier.tabIndicatorOffset(tabPositions[catalogState.selectedSubTab]),
+                        color = MaterialTheme.colorScheme.accentForeground
+                    )
+                }
+            ) {
+                Tab(
+                    selected = catalogState.selectedSubTab == 0,
+                    onClick = {
+                        catalogViewModel.setSubTab(0)
+                        sectionsExpanded = false
+                        catalogViewModel.togglePromotionsOnly(false)
+                    },
+                    text = { Text("Productos", style = MaterialTheme.typography.titleSmall) }
+                )
+                Tab(
+                    selected = catalogState.selectedSubTab == 1,
+                    onClick = {
+                        catalogViewModel.setSubTab(1)
+                        sectionsExpanded = false
+                        catalogViewModel.togglePromotionsOnly(true)
+                    },
+                    text = { Text("Promociones", style = MaterialTheme.typography.titleSmall) }
+                )
+                Tab(
+                    selected = catalogState.selectedSubTab == 2,
+                    onClick = { catalogViewModel.setSubTab(2); sectionsExpanded = false },
+                    text = {
+                        val count = favoritesState.favorites.size
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Outlined.StarBorder, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Text("Favoritos ($count)", style = MaterialTheme.typography.titleSmall)
+                        }
+                    }
                 )
             }
-        ) {
-            Tab(
-                selected = catalogState.selectedSubTab == 0,
-                onClick = {
-                    catalogViewModel.setSubTab(0)
-                    catalogViewModel.togglePromotionsOnly(false)
-                },
-                text = { Text("Productos", style = MaterialTheme.typography.titleSmall) }
-            )
-            Tab(
-                selected = catalogState.selectedSubTab == 1,
-                onClick = {
-                    catalogViewModel.setSubTab(1)
-                    catalogViewModel.togglePromotionsOnly(true)
-                },
-                text = { Text("Promociones", style = MaterialTheme.typography.titleSmall) }
-            )
-            Tab(
-                selected = catalogState.selectedSubTab == 2,
-                onClick = { catalogViewModel.setSubTab(2) },
-                text = {
-                    val count = favoritesState.favorites.size
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(Icons.Outlined.StarBorder, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text("Favoritos ($count)", style = MaterialTheme.typography.titleSmall)
-                    }
-                }
-            )
+
         }
 
         when (catalogState.selectedSubTab) {
@@ -356,7 +382,7 @@ private fun CatalogTab(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("S/ 0.00", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
-                    if (limit == null) "Sin límite" else "Hasta ${formatCatalogPrice(limit.toFloat()).let { "S/ $it" }}",
+                    if (limit == null) "Sin límite" else "Hasta S/ ${formatCatalogPrice(limit.toFloat())}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.accentForeground
                 )

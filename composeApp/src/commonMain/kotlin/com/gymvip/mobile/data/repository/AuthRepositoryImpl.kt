@@ -6,14 +6,21 @@ import com.gymvip.mobile.data.mapper.toDomain
 import com.gymvip.mobile.data.remote.api.AuthApi
 import com.gymvip.mobile.data.remote.api.MemberApi
 import com.gymvip.mobile.data.remote.dto.ActivationRequestDto
+import com.gymvip.mobile.data.remote.dto.FirstPasswordRequestDto
 import com.gymvip.mobile.data.remote.dto.LoginRequestDto
+import com.gymvip.mobile.data.remote.dto.LoginResponseDto
+import com.gymvip.mobile.data.remote.dto.MfaLoginVerifyRequestDto
 import com.gymvip.mobile.data.remote.dto.PasswordResetConfirmRequestDto
 import com.gymvip.mobile.data.remote.dto.PasswordResetRequestDto
 import com.gymvip.mobile.domain.error.AppError
 import com.gymvip.mobile.domain.model.AccountStatus
+import com.gymvip.mobile.domain.model.accountRoleLabel
 import com.gymvip.mobile.domain.model.MemberProfile
+import com.gymvip.mobile.domain.model.normalizedAccountRoles
 import com.gymvip.mobile.domain.repository.AuthRepository
 import com.gymvip.mobile.domain.repository.AuthState
+import com.gymvip.mobile.domain.repository.DirectorySessionStarted
+import com.gymvip.mobile.domain.repository.MfaChallengePendingException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,21 +42,42 @@ class AuthRepositoryImpl(
 
         if (!token.isNullOrBlank() && !accountId.isNullOrBlank()) {
             val localProfile = database.gymVipDatabaseQueries.selectProfileByAccountId(accountId).executeAsOneOrNull()
-            val serverRoles = authApi.getCurrentUser().getOrNull()?.normalizedRoles().orEmpty()
-            val accountRoles = serverRoles.ifEmpty { secureTokenStore.getAccountRoles() }
+            val currentUser = authApi.getCurrentUser()
+            val serverProfile = currentUser.getOrNull()
+            val authError = currentUser.exceptionOrNull()
+            if (authError is AppError.Unauthorized || authError is AppError.Forbidden) {
+                secureTokenStore.clear()
+                _authState.value = AuthState.Unauthenticated
+                return false
+            }
+            if (serverProfile?.mfaEnrollmentRequired == true) {
+                secureTokenStore.clear()
+                _authState.value = AuthState.Error("Configura la autenticación de dos factores en el portal web antes de ingresar a la app.")
+                return false
+            }
+            if (serverProfile?.firstAccessPasswordRequired == true) {
+                _authState.value = AuthState.PasswordChangeRequired(accountId, serverProfile.email, sharedAuthEndpoint = true)
+                return true
+            }
+            if (serverProfile?.directoryOnly == true) {
+                _authState.value = AuthState.DirectoryOnly
+                return true
+            }
+            val serverRoles = serverProfile?.normalizedRoles().orEmpty()
+            val accountRoles = serverRoles.ifEmpty { secureTokenStore.getAccountRoles().normalizedAccountRoles() }
             if (serverRoles.isNotEmpty()) secureTokenStore.saveAccountRoles(serverRoles)
 
             // Si la cuenta es administrativa (GERENTE, ADMIN o RECEPCION), no requiere consulta de socio
             if (accountRoles.isNotEmpty() && !accountRoles.contains("CLIENTE")) {
+                if (serverProfile == null) {
+                    _authState.value = AuthState.Error("No pudimos comprobar tu acceso. Reintenta cuando vuelva la conexión.")
+                    return false
+                }
                 val now = Clock.System.now().toString()
                 val profile = localProfile?.toDomain()?.copy(accountId = accountId, roles = accountRoles) ?: MemberProfile(
                     accountId = accountId,
                     email = secureTokenStore.getRememberedIdentifier().orEmpty().ifBlank { "admin@gymvip.local" },
-                    firstName = when {
-                        accountRoles.contains("GERENTE") -> "Gerente"
-                        accountRoles.contains("ADMIN") -> "Administrador"
-                        else -> "Recepción"
-                    },
+                    firstName = accountRoles.accountRoleLabel(),
                     lastName = "GYM VIP",
                     documentType = "DNI",
                     documentNumber = "",
@@ -134,30 +162,57 @@ class AuthRepositoryImpl(
     override suspend fun login(email: String, password: String): Result<MemberProfile> {
         _authState.value = AuthState.Loading
         val loginResult = authApi.login(LoginRequestDto(email.trim(), password))
+        return processLoginDtoResult(loginResult)
+    }
 
+    override suspend fun verifyMfaLogin(challengeToken: String, code: String): Result<MemberProfile> {
+        _authState.value = AuthState.Loading
+        val verifyResult = authApi.verifyMfaLogin(MfaLoginVerifyRequestDto(challengeToken, code.trim()))
+        return processLoginDtoResult(verifyResult)
+    }
+
+    private suspend fun processLoginDtoResult(loginResult: Result<LoginResponseDto>): Result<MemberProfile> {
         return loginResult.fold(
             onSuccess = { dto ->
+                if (dto.mfaRequired && !dto.challengeToken.isNullOrBlank()) {
+                    val prompt = dto.message ?: "Ingrese el código TOTP de 6 dígitos o código de recuperación."
+                    _authState.value = AuthState.MfaChallengeRequired(dto.challengeToken, dto.email, prompt)
+                    return@fold Result.failure(MfaChallengePendingException(dto.challengeToken, dto.email, prompt))
+                }
+                val token = dto.token?.takeIf { it.isNotBlank() }
+                    ?: return@fold Result.failure(IllegalStateException("El servidor no devolvió un token de sesión válido."))
+                if (dto.mfaEnrollmentRequired) {
+                    val message = "Configura la autenticación de dos factores en el portal web antes de ingresar a la app."
+                    _authState.value = AuthState.Error(message)
+                    return@fold Result.failure(AppError.Forbidden(message))
+                }
                 val accountId = dto.resolvedAccountId
                 secureTokenStore.saveTokens(
-                    accessToken = dto.token,
+                    accessToken = token,
                     refreshToken = null,
                     accountId = accountId
                 )
-                val accountRoles = dto.roles.map { it.trim().uppercase() }.filter(String::isNotBlank).distinct()
+                val accountRoles = dto.roles.normalizedAccountRoles()
                 secureTokenStore.saveAccountRoles(accountRoles)
 
                 val now = Clock.System.now().toString()
+
+                if (dto.firstAccessPasswordRequired) {
+                    _authState.value = AuthState.PasswordChangeRequired(accountId, dto.email, sharedAuthEndpoint = true)
+                    return@fold Result.failure(AppError.Forbidden("Crea tu nueva contraseña para continuar."))
+                }
+
+                if (dto.directoryOnly) {
+                    _authState.value = AuthState.DirectoryOnly
+                    return@fold Result.failure(DirectorySessionStarted())
+                }
 
                 // Si NO es socio (ej. GERENTE, ADMIN o RECEPCION):
                 if (!accountRoles.contains("CLIENTE")) {
                     val profile = MemberProfile(
                         accountId = accountId,
                         email = dto.email,
-                        firstName = when {
-                            accountRoles.contains("GERENTE") -> "Gerente"
-                            accountRoles.contains("ADMIN") -> "Administrador"
-                            else -> "Recepción"
-                        },
+                        firstName = accountRoles.accountRoleLabel(),
                         lastName = "GYM VIP",
                         documentType = "DNI",
                         documentNumber = "",
@@ -261,7 +316,13 @@ class AuthRepositoryImpl(
     }
 
     override suspend fun createFirstPassword(newPassword: String): Result<Unit> {
-        val result = memberApi.createFirstPassword(com.gymvip.mobile.data.remote.dto.FirstPasswordRequestDto(newPassword))
+        val request = FirstPasswordRequestDto(newPassword)
+        val access = _authState.value as? AuthState.PasswordChangeRequired
+        val result = if (access?.sharedAuthEndpoint == true) {
+            authApi.createFirstPassword(request)
+        } else {
+            memberApi.createFirstPassword(request)
+        }
         if (result.isFailure) return Result.failure(result.exceptionOrNull()!!)
         com.gymvip.mobile.notification.clearPushRegistration()
         secureTokenStore.clear()

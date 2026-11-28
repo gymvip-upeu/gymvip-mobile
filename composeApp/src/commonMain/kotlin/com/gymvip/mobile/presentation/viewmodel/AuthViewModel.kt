@@ -3,6 +3,8 @@ package com.gymvip.mobile.presentation.viewmodel
 import com.gymvip.mobile.domain.model.MemberProfile
 import com.gymvip.mobile.domain.repository.AuthRepository
 import com.gymvip.mobile.domain.repository.AuthState
+import com.gymvip.mobile.domain.repository.DirectorySessionStarted
+import com.gymvip.mobile.domain.repository.MfaChallengePendingException
 import com.gymvip.mobile.domain.usecase.ActivateAccountUseCase
 import com.gymvip.mobile.domain.usecase.LoginUseCase
 import com.gymvip.mobile.domain.usecase.MemberPasswordPolicy
@@ -20,7 +22,12 @@ import kotlinx.coroutines.launch
 data class AuthUiState(
     val isLoading: Boolean = false,
     val isAuthenticated: Boolean = false,
+    val directoryOnly: Boolean = false,
     val mustChangePassword: Boolean = false,
+    val mfaRequired: Boolean = false,
+    val mfaChallengeToken: String? = null,
+    val mfaEmail: String? = null,
+    val mfaMessage: String? = null,
     val accessEmail: String? = null,
     val isCachedOffline: Boolean = false,
     val authenticatedProfile: MemberProfile? = null,
@@ -52,6 +59,17 @@ class AuthViewModel(
 
         authRepository.getAuthState().onEach { state ->
             when (state) {
+                AuthState.DirectoryOnly -> {
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        isAuthenticated = false,
+                        directoryOnly = true,
+                        mustChangePassword = false,
+                        mfaRequired = false,
+                        authenticatedProfile = null,
+                        errorMessage = null
+                    )
+                }
                 is AuthState.Loading -> {
                     _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
                 }
@@ -59,10 +77,26 @@ class AuthViewModel(
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
                         isAuthenticated = true,
+                        directoryOnly = false,
                         mustChangePassword = false,
+                        mfaRequired = false,
+                        mfaChallengeToken = null,
+                        mfaEmail = null,
+                        mfaMessage = null,
                         accessEmail = null,
                         isCachedOffline = state.isCachedOffline,
                         authenticatedProfile = state.profile,
+                        errorMessage = null
+                    )
+                }
+                is AuthState.MfaChallengeRequired -> {
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        isAuthenticated = false,
+                        mfaRequired = true,
+                        mfaChallengeToken = state.challengeToken,
+                        mfaEmail = state.email,
+                        mfaMessage = state.message,
                         errorMessage = null
                     )
                 }
@@ -78,6 +112,7 @@ class AuthViewModel(
                 }
                 is AuthState.Unauthenticated -> {
                     _uiState.value = _uiState.value.copy(
+                        directoryOnly = false,
                         isLoading = false,
                         isAuthenticated = false,
                         mustChangePassword = false,
@@ -155,13 +190,44 @@ class AuthViewModel(
                     }
                 },
                 onFailure = { error ->
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        errorMessage = error.message ?: "Error al autenticar"
-                    )
+                    if (_uiState.value.mustChangePassword || error is DirectorySessionStarted) return@fold
+                    if (error !is MfaChallengePendingException) {
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            errorMessage = error.message ?: "Error al autenticar"
+                        )
+                    }
                 }
             )
         }
+    }
+
+    fun verifyMfaLogin(code: String) {
+        val challengeToken = _uiState.value.mfaChallengeToken ?: return
+        if (code.trim().isEmpty()) {
+            _uiState.value = _uiState.value.copy(errorMessage = "Ingrese su código TOTP o recuperación.")
+            return
+        }
+        scope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
+            val result = authRepository.verifyMfaLogin(challengeToken, code)
+            result.onFailure { err ->
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    errorMessage = err.message ?: "Código MFA inválido o expirado."
+                )
+            }
+        }
+    }
+
+    fun cancelMfaChallenge() {
+        _uiState.value = _uiState.value.copy(
+            mfaRequired = false,
+            mfaChallengeToken = null,
+            mfaEmail = null,
+            mfaMessage = null,
+            errorMessage = null
+        )
     }
 
     fun activateAccount(token: String, newPass: String, confirmPass: String) {

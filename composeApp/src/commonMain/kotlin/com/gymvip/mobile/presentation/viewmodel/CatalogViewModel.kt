@@ -54,7 +54,7 @@ class CatalogViewModel(
                     ) }
                 }
                 .onSuccess { products ->
-                    _uiState.update { it.copy(isLoading = false, products = products, errorMessage = null) }
+                    _uiState.update { it.copy(isLoading = false, products = products.distinctBy { product -> product.id }, errorMessage = null) }
                 }
         }
     }
