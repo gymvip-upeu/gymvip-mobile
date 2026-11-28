@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ShoppingBag
@@ -35,6 +36,8 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
@@ -49,6 +52,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.KeyboardType
 import com.gymvip.mobile.domain.model.Product
 import com.gymvip.mobile.presentation.component.ContextualHelpCard
 import com.gymvip.mobile.presentation.screen.faq.receptionWhatsAppUrl
@@ -62,6 +66,7 @@ import com.gymvip.mobile.presentation.viewmodel.CatalogViewModel
 import com.gymvip.mobile.presentation.viewmodel.FavoritesViewModel
 import com.gymvip.mobile.presentation.theme.accentForeground
 import com.gymvip.mobile.presentation.theme.vipOutlinedTextFieldColors
+import kotlin.math.roundToLong
 
 @Composable
 fun CatalogScreen(
@@ -88,8 +93,8 @@ fun CatalogScreen(
             pendingSyncCount = favoritesState.pendingCount
         )
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text("Suplementos", style = MaterialTheme.typography.headlineMedium)
-            Text("Explora productos y promociones disponibles en recepción.",
+            Text("Catálogo", style = MaterialTheme.typography.headlineMedium)
+            Text("Explora suplementos y promociones disponibles en recepción.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (canPurchase) {
@@ -313,10 +318,11 @@ private fun CatalogTab(
     var finishedOnly by remember { mutableStateOf(false) }
     val categories = state.products.mapNotNull { it.catalogCategory }
         .filter { code -> ProductCategory.entries.none { it.name == code } }.distinct().sorted()
-    val limit = maxPrice.trim().replace(',', '.').toDoubleOrNull()
-        ?.takeIf { it.isFinite() && it >= 0 }
-    val badLimit = maxPrice.isNotBlank() && limit == null
-    val visibleProducts = if (badLimit) emptyList() else state.products.filterCatalog(
+    val limit = maxPrice.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }
+    val highestAvailablePrice = (state.products.maxOfOrNull { maxOf(it.currentPrice.cents, it.price.cents) } ?: 100L)
+        .coerceAtLeast(100L) / 100f
+    val sliderPrice = (limit?.toFloat() ?: highestAvailablePrice).coerceIn(0f, highestAvailablePrice)
+    val visibleProducts = state.products.filterCatalog(
         query = query,
         category = state.selectedCategory,
         supplementCategory = supplementCategory,
@@ -329,9 +335,34 @@ private fun CatalogTab(
         OutlinedTextField(value = query, onValueChange = { query = it },
             label = { Text("Buscar producto o marca") }, singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
-        OutlinedTextField(value = maxPrice, onValueChange = { maxPrice = it },
-            label = { Text("Precio máximo (S/)") }, singleLine = true, isError = badLimit,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+        OutlinedTextField(
+            value = maxPrice,
+            onValueChange = { maxPrice = normalizeCatalogPriceInput(it) },
+            label = { Text("Precio máximo (S/)") },
+            placeholder = { Text("Sin límite") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            trailingIcon = if (maxPrice.isNotEmpty()) ({
+                TextButton(onClick = { maxPrice = "" }) { Text("Quitar") }
+            }) else null,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+        )
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp)) {
+            Slider(
+                value = sliderPrice,
+                onValueChange = { value -> maxPrice = formatCatalogPrice(value) },
+                valueRange = 0f..highestAvailablePrice
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("S/ 0.00", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    if (limit == null) "Sin límite" else "Hasta ${formatCatalogPrice(limit.toFloat()).let { "S/ $it" }}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.accentForeground
+                )
+                Text("S/ ${formatCatalogPrice(highestAvailablePrice)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -407,7 +438,7 @@ private fun CatalogTab(
             }
         } else if (state.isLoading && state.products.isEmpty()) {
             LoadingView("Cargando catálogo...")
-        } else if (visibleProducts.isEmpty() && !badLimit) {
+        } else if (visibleProducts.isEmpty()) {
             EmptyView(
                 icon = Icons.Outlined.ShoppingBag,
                 title = if (promotionsOnlyTab || state.onlyPromotions || finishedOnly) "Sin promociones" else "Sin productos",
@@ -477,6 +508,39 @@ private fun CatalogTab(
             }
         )
     }
+}
+
+internal fun normalizeCatalogPriceInput(input: String): String {
+    val result = StringBuilder()
+    var hasDecimal = false
+    var integerDigits = 0
+    var decimalDigits = 0
+    for (char in input.replace(',', '.')) {
+        when {
+            char in '0'..'9' -> {
+                if (!hasDecimal && integerDigits < 8) {
+                    result.append(char)
+                    integerDigits++
+                } else if (hasDecimal && decimalDigits < 2) {
+                    result.append(char)
+                    decimalDigits++
+                }
+            }
+            char == '.' && !hasDecimal -> {
+                if (result.isEmpty()) result.append('0')
+                result.append('.')
+                hasDecimal = true
+            }
+        }
+    }
+    return result.toString()
+}
+
+private fun formatCatalogPrice(value: Float): String {
+    val cents = (value * 100f).roundToLong().coerceAtLeast(0)
+    val whole = cents / 100
+    val fraction = (cents % 100).toString().padStart(2, '0')
+    return "$whole.$fraction"
 }
 
 @Composable

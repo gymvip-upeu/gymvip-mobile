@@ -58,6 +58,7 @@ import com.gymvip.mobile.presentation.theme.SuccessGreen
 import com.gymvip.mobile.presentation.viewmodel.AuthViewModel
 import com.gymvip.mobile.presentation.theme.accentForeground
 import com.gymvip.mobile.presentation.theme.vipOutlinedTextFieldColors
+import com.gymvip.mobile.domain.usecase.MemberPasswordPolicy
 
 @Composable
 fun PasswordRecoveryScreen(
@@ -244,7 +245,11 @@ fun PasswordRecoveryScreen(
                         }
                     }
                 },
-                enabled = !uiState.isLoading,
+                enabled = !uiState.isLoading && email.trim().let {
+                    it.isNotEmpty() && !it.contains(' ') && it.count { char -> char == '@' } == 1 &&
+                        it.substringAfter('@').contains('.') && !it.substringAfter('@').startsWith('.') &&
+                        !it.endsWith('.')
+                },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -321,7 +326,7 @@ fun PasswordRecoveryScreen(
                 }
             } else {
                 Text(
-                    text = "Introduce el código recibido por correo electrónico y define tu nueva contraseña segura (mínimo 8 caracteres).",
+                    text = "Introduce el código recibido por correo electrónico y define una contraseña segura.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth()
@@ -358,7 +363,7 @@ fun PasswordRecoveryScreen(
                         viewModel.clearMessages()
                     },
                     label = { Text("Nueva contraseña") },
-                    placeholder = { Text("Mínimo 8 caracteres") },
+                    placeholder = { Text("Mínimo 12 caracteres") },
                     singleLine = true,
                     visualTransformation = if (newPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                     leadingIcon = {
@@ -412,6 +417,13 @@ fun PasswordRecoveryScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
+                Text(
+                    MemberPasswordPolicy.HINT,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+
                 if (uiState.errorMessage != null && selectedStep == 1) {
                     Box(
                         modifier = Modifier
@@ -440,7 +452,8 @@ fun PasswordRecoveryScreen(
                             }
                         }
                     },
-                    enabled = !uiState.isLoading,
+                    enabled = !uiState.isLoading && token.isNotBlank() &&
+                        MemberPasswordPolicy.isValid(newPassword) && newPassword == confirmPassword,
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(

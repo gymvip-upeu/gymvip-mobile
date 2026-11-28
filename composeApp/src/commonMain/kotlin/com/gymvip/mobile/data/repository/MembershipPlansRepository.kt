@@ -31,5 +31,9 @@ class MembershipPlansRepository(private val api: MemberApi, private val database
         return Result.failure(error)
     }
 
+    suspend fun currentRequest() = api.getCurrentPlanRequest()
+
+    suspend fun submitRequest(planId: String) = api.submitPlanRequest(planId)
+
     private companion object { const val CACHE_KEY = "membership_available_plans_v1" }
 }

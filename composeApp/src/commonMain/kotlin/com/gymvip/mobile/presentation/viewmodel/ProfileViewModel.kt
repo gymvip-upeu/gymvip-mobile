@@ -2,6 +2,8 @@ package com.gymvip.mobile.presentation.viewmodel
 
 import com.gymvip.mobile.domain.model.MemberProfile
 import com.gymvip.mobile.domain.repository.MemberRepository
+import com.gymvip.mobile.domain.model.isValidContactPhone
+import com.gymvip.mobile.domain.model.isValidPersonName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -45,6 +47,10 @@ class ProfileViewModel(
     }
 
     fun saveProfile(firstName: String, lastName: String, phone: String, onSaved: () -> Unit) {
+        if (!isValidPersonName(firstName) || !isValidPersonName(lastName) || !isValidContactPhone(phone)) {
+            _uiState.value = _uiState.value.copy(errorMessage = "Revisa los nombres y el teléfono antes de guardar.")
+            return
+        }
         scope.launch {
             _uiState.value = _uiState.value.copy(isSaving = true, errorMessage = null)
             val result = memberRepository.updateOwnProfile(accountId, firstName.trim(), lastName.trim(), phone.trim())

@@ -29,6 +29,27 @@ class MemberApi(
         else throw GymVipHttpClient.parseResponseError(response)
     }
 
+    suspend fun getCurrentPlanRequest(): Result<MembershipPlanRequestDto?> = GymVipHttpClient.safeApiCall {
+        val response = client.get("$baseUrl/api/v1/member-app/plan-requests/current")
+        when (response.status) {
+            HttpStatusCode.NoContent -> null
+            HttpStatusCode.OK -> response.body<MembershipPlanRequestDto>()
+            else -> throw GymVipHttpClient.parseResponseError(response)
+        }
+    }
+
+    suspend fun submitPlanRequest(planId: String): Result<MembershipPlanRequestDto> = GymVipHttpClient.safeApiCall {
+        val response = client.post("$baseUrl/api/v1/member-app/plan-requests") {
+            contentType(ContentType.Application.Json)
+            setBody(mapOf("planId" to planId))
+        }
+        if (response.status == HttpStatusCode.Created || response.status == HttpStatusCode.OK) {
+            response.body<MembershipPlanRequestDto>()
+        } else {
+            throw GymVipHttpClient.parseResponseError(response)
+        }
+    }
+
     suspend fun updateOwnProfile(firstName: String, lastName: String, phone: String): Result<MemberClientDto> =
         GymVipHttpClient.safeApiCall {
             val response = client.patch("$baseUrl/api/v1/member-app/profile") {

@@ -1,6 +1,7 @@
 package com.gymvip.mobile.presentation.screen.membership
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -126,7 +127,14 @@ private fun ContractRow(label: String, value: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun MembershipPlansSheet(state: MembershipUiState, onDismiss: () -> Unit, onRetry: () -> Unit) {
+internal fun MembershipPlansSheet(
+    state: MembershipUiState,
+    onDismiss: () -> Unit,
+    onRetry: () -> Unit,
+    onSelectPlan: (String) -> Unit,
+    onSubmitRequest: (String) -> Unit
+) {
+    val pendingRequest = state.currentPlanRequest?.takeIf { it.status == "PENDIENTE" }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -142,7 +150,7 @@ internal fun MembershipPlansSheet(state: MembershipUiState, onDismiss: () -> Uni
                     Text("Planes y precios", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, "Cerrar planes") }
                 }
-                Text("Elige el que va contigo. La contratación y renovación se realizan en recepción.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Elige un plan para revisar sus detalles y enviar una solicitud al equipo del gimnasio.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             when {
                 state.plansLoading -> item {
@@ -161,26 +169,102 @@ internal fun MembershipPlansSheet(state: MembershipUiState, onDismiss: () -> Uni
                     if (state.plansCached) item {
                         Text("Sin conexión con el gimnasio. Estos son los últimos planes guardados; confirma precios y disponibilidad en recepción.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
+                    if (state.planRequestLoading) item {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(10.dp))
+                            Text("Consultando tus solicitudes…", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    if (state.planRequestJustSubmitted) item {
+                        val request = state.currentPlanRequest
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), shape = RoundedCornerShape(18.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Icon(Icons.Outlined.Check, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                                    Text("Solicitud enviada", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                }
+                                Text("${request?.planName ?: "Tu plan"} fue enviado al equipo del gimnasio para su revisión.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                Text("No se realizó ningún cobro. Recepción te indicará cómo completar la contratación.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                            }
+                        }
+                    } else if (pendingRequest != null) item {
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), shape = RoundedCornerShape(18.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("Solicitud en revisión", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text("${pendingRequest.planName} · ${MoneyPen.fromDouble(pendingRequest.pricePen).amountInSoles}", style = MaterialTheme.typography.bodyMedium)
+                                Text("Espera la confirmación de recepción antes de enviar otra solicitud. No se ha realizado ningún cobro.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                    if (state.planRequestError != null) item {
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), shape = RoundedCornerShape(14.dp)) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(state.planRequestError, color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodySmall)
+                                TextButton(onClick = onRetry) { Text("Volver a consultar") }
+                            }
+                        }
+                    }
                     if (state.plans.isEmpty()) item {
                         Text("No hay planes publicados por el momento.", style = MaterialTheme.typography.titleMedium)
                         Text("Consulta las opciones disponibles en recepción.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     items(state.plans, key = { it.id }) { plan ->
-                        OutlinedCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(plan.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Text("${plan.durationDays} días calendario", Modifier.weight(1f).padding(end = 12.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val selected = state.selectedPlanId == plan.id
+                        OutlinedCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            border = BorderStroke(
+                                if (selected) 2.dp else 1.dp,
+                                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                            )
+                        ) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(plan.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                        Text("${plan.durationDays} días calendario", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
                                     Text(MoneyPen.fromDouble(plan.pricePen).amountInSoles, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                                 }
-                                plan.description?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                                plan.benefits?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                                plan.conditions?.takeIf { it.isNotBlank() }?.let {
+                                OutlinedButton(
+                                    onClick = { onSelectPlan(plan.id) },
+                                    enabled = pendingRequest == null && !state.planRequestSubmitting,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text(if (selected) "Plan seleccionado" else "Ver características") }
+                                if (selected) {
                                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("¿Qué incluye?", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                    plan.description?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                                    plan.benefits?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                    plan.conditions?.takeIf { it.isNotBlank() }?.let {
+                                        Text("Condiciones", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
                                 }
                             }
                         }
+                    }
+                    val selectedPlan = state.plans.firstOrNull { it.id == state.selectedPlanId }
+                    if (selectedPlan != null && pendingRequest == null) item {
+                        Button(
+                            onClick = { onSubmitRequest(selectedPlan.id) },
+                            enabled = !state.planRequestSubmitting && !state.plansCached &&
+                                !state.planRequestLoading && state.planRequestError == null,
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            if (state.planRequestSubmitting) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                                Spacer(Modifier.width(10.dp))
+                                Text("Enviando solicitud…")
+                            } else Text("Enviar solicitud al equipo")
+                        }
+                        Text(
+                            if (state.plansCached) "Conéctate para enviar una solicitud con precios actualizados." else "La solicitud no genera un cobro ni activa la membresía automáticamente.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }

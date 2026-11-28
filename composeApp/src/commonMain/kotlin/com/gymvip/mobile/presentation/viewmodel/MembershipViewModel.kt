@@ -29,7 +29,13 @@ data class MembershipUiState(
     val plansLoading: Boolean = false,
     val plans: List<com.gymvip.mobile.data.remote.dto.AvailableMembershipPlanDto> = emptyList(),
     val plansCached: Boolean = false,
-    val plansError: String? = null
+    val plansError: String? = null,
+    val selectedPlanId: String? = null,
+    val currentPlanRequest: com.gymvip.mobile.data.remote.dto.MembershipPlanRequestDto? = null,
+    val planRequestLoading: Boolean = false,
+    val planRequestSubmitting: Boolean = false,
+    val planRequestError: String? = null,
+    val planRequestJustSubmitted: Boolean = false
 )
 
 class MembershipViewModel(
@@ -68,21 +74,70 @@ class MembershipViewModel(
             _uiState.value = _uiState.value.copy(plansVisible = true)
             return
         }
-        _uiState.value = _uiState.value.copy(plansVisible = true, plansLoading = true, plansError = null)
+        _uiState.value = _uiState.value.copy(
+            plansVisible = true,
+            plansLoading = true,
+            plansError = null,
+            planRequestLoading = true,
+            planRequestError = null
+        )
         scope.launch {
             val result = plansRepository?.load(accountId)
             val data = result?.getOrNull()
+            val requestResult = plansRepository?.currentRequest()
+            val currentRequest = requestResult?.getOrNull()
             _uiState.value = _uiState.value.copy(
                 plansLoading = false,
+                planRequestLoading = false,
                 plans = data?.plans ?: emptyList(),
                 plansCached = data?.isCached ?: false,
                 plansError = if (data != null) null else result?.exceptionOrNull()?.message
-                    ?: "No se pudieron consultar los planes. Inténtelo nuevamente."
+                    ?: "No se pudieron consultar los planes. Inténtelo nuevamente.",
+                selectedPlanId = _uiState.value.selectedPlanId?.takeIf { id -> data?.plans?.any { it.id == id } == true },
+                currentPlanRequest = currentRequest,
+                planRequestError = requestResult?.exceptionOrNull()?.message
             )
         }
     }
 
-    fun hidePlans() { _uiState.value = _uiState.value.copy(plansVisible = false) }
+    fun hidePlans() {
+        _uiState.value = _uiState.value.copy(plansVisible = false, planRequestJustSubmitted = false)
+    }
+
+    fun selectPlan(planId: String) {
+        if (_uiState.value.plans.any { it.id == planId }) {
+            _uiState.value = _uiState.value.copy(selectedPlanId = planId, planRequestError = null, planRequestJustSubmitted = false)
+        }
+    }
+
+    fun submitPlanRequest(planId: String) {
+        val current = _uiState.value
+        if (isStaff || current.planRequestSubmitting || current.currentPlanRequest?.status == "PENDIENTE") return
+        if (current.plans.none { it.id == planId }) return
+        val repository = plansRepository ?: run {
+            _uiState.value = current.copy(planRequestError = "No se pudo conectar con el servicio de solicitudes.")
+            return
+        }
+        scope.launch {
+            _uiState.value = _uiState.value.copy(planRequestSubmitting = true, planRequestError = null, planRequestJustSubmitted = false)
+            val result = repository.submitRequest(planId)
+            result.fold(
+                onSuccess = { request ->
+                    _uiState.value = _uiState.value.copy(
+                        planRequestSubmitting = false,
+                        currentPlanRequest = request,
+                        planRequestJustSubmitted = true
+                    )
+                },
+                onFailure = { error ->
+                    _uiState.value = _uiState.value.copy(
+                        planRequestSubmitting = false,
+                        planRequestError = error.message ?: "No se pudo enviar la solicitud. Inténtalo nuevamente."
+                    )
+                }
+            )
+        }
+    }
 
     fun refresh() {
         if (isStaff) {

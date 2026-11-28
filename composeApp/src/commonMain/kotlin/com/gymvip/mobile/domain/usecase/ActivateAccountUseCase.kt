@@ -9,14 +9,8 @@ class ActivateAccountUseCase(private val authRepository: AuthRepository) {
         if (trimmedToken.isBlank()) {
             return Result.failure(AppError.Validation("El código del enlace de activación es obligatorio"))
         }
-        if (newPassword.length < 12 || newPassword.encodeToByteArray().size > 72) {
-            return Result.failure(AppError.Validation("La nueva contraseña debe tener al menos 12 caracteres y como máximo 72 bytes"))
-        }
-        val hasUpper = newPassword.any { it.isUpperCase() }
-        val hasLower = newPassword.any { it.isLowerCase() }
-        val hasDigit = newPassword.any { it.isDigit() }
-        if (!hasUpper || !hasLower || !hasDigit) {
-            return Result.failure(AppError.Validation("La contraseña debe contener mayúsculas, minúsculas y al menos un número"))
+        if (!MemberPasswordPolicy.isValid(newPassword)) {
+            return Result.failure(AppError.Validation(MemberPasswordPolicy.HINT))
         }
         if (newPassword != confirmPassword) {
             return Result.failure(AppError.Validation("Las contraseñas no coinciden"))

@@ -635,7 +635,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                                     MainTab.HOME -> "GYM VIP"
                                     MainTab.MEMBERSHIP -> "Membresía"
                                     MainTab.TRAINING -> "Entrenamiento"
-                                    MainTab.CATALOG -> "Tienda y Planes"
+                                    MainTab.CATALOG -> "Catálogo"
                                     MainTab.INBOX -> "Avisos"
                                     MainTab.PROFILE -> "Mi Perfil"
                                 },

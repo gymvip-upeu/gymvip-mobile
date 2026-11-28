@@ -44,6 +44,17 @@ data class AvailableMembershipPlanDto(
 )
 
 @Serializable
+data class MembershipPlanRequestDto(
+    val id: String,
+    val planId: String,
+    val planName: String,
+    val durationDays: Int,
+    val pricePen: Double,
+    val status: String,
+    val requestedAt: String
+)
+
+@Serializable
 data class PaymentSummaryDto(
     val id: String,
     val membershipId: String? = null,

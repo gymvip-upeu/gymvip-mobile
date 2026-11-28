@@ -16,6 +16,7 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.get
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
 import io.ktor.http.headersOf
@@ -29,6 +30,39 @@ import kotlin.test.assertTrue
 class KtorMockEngineTest {
 
     private val jsonHeaders = headersOf(HttpHeaders.ContentType, "application/json")
+
+    @Test
+    fun currentPlanRequestAcceptsNoContentWhenMemberHasNoPendingRequest() = runTest {
+        val engine = MockEngine { request ->
+            assertEquals(HttpMethod.Get, request.method)
+            assertEquals("/api/v1/member-app/plan-requests/current", request.url.encodedPath)
+            respond("", HttpStatusCode.NoContent)
+        }
+        val api = MemberApi(GymVipHttpClient.create(engine = engine, enableLogging = false), "https://mock.gymvip.pe")
+
+        val result = api.getCurrentPlanRequest()
+        assertTrue(result.isSuccess)
+        assertNull(result.getOrNull())
+    }
+
+    @Test
+    fun submittingPlanRequestDecodesCreatedResponse() = runTest {
+        val engine = MockEngine { request ->
+            assertEquals(HttpMethod.Post, request.method)
+            assertEquals("/api/v1/member-app/plan-requests", request.url.encodedPath)
+            respond(
+                """{"id":"req-1","planId":"plan-1","planName":"VIP Mensual","durationDays":30,"pricePen":120.0,"status":"PENDIENTE","requestedAt":"2026-11-28T18:00:00Z"}""",
+                HttpStatusCode.Created,
+                jsonHeaders
+            )
+        }
+        val api = MemberApi(GymVipHttpClient.create(engine = engine, enableLogging = false), "https://mock.gymvip.pe")
+
+        val result = api.submitPlanRequest("plan-1")
+        assertTrue(result.isSuccess)
+        assertEquals("req-1", result.getOrNull()?.id)
+        assertEquals("PENDIENTE", result.getOrNull()?.status)
+    }
 
     @Test
     fun testLoginSuccess200() = runTest {

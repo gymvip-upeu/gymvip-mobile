@@ -9,6 +9,13 @@ import kotlin.test.assertEquals
 
 class CatalogFiltersTest {
     @Test
+    fun priceInputKeepsOnlyDigitsAndOneTwoDigitDecimal() {
+        assertEquals("123.45", normalizeCatalogPriceInput("S/ 123,456 soles"))
+        assertEquals("0.5", normalizeCatalogPriceInput(".5"))
+        assertEquals("", normalizeCatalogPriceInput("sin precio"))
+    }
+
+    @Test
     fun promotionFiltersSeparateCurrentFinishedAndRegularProducts() {
         val current = product("Oferta vigente", offer = offer("active"))
         val finished = product("Oferta finalizada", finishedOffer = offer("finished"))

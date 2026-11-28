@@ -5,6 +5,7 @@ import com.gymvip.mobile.domain.repository.AuthRepository
 import com.gymvip.mobile.domain.repository.AuthState
 import com.gymvip.mobile.domain.usecase.ActivateAccountUseCase
 import com.gymvip.mobile.domain.usecase.LoginUseCase
+import com.gymvip.mobile.domain.usecase.MemberPasswordPolicy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -243,8 +244,8 @@ class AuthViewModel(
             onComplete(Result.failure(IllegalArgumentException(err)))
             return
         }
-        if (newPass.length < 8) {
-            val err = "La nueva contraseña debe tener al menos 8 caracteres"
+        if (!MemberPasswordPolicy.isValid(newPass)) {
+            val err = MemberPasswordPolicy.HINT
             _uiState.value = _uiState.value.copy(errorMessage = err)
             onComplete(Result.failure(IllegalArgumentException(err)))
             return

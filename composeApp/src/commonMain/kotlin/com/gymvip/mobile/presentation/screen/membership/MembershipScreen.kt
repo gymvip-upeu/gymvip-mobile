@@ -64,7 +64,13 @@ fun MembershipScreen(
     val isStaff = userRoles.any { it.equals("ADMIN", ignoreCase = true) || it.equals("RECEPCION", ignoreCase = true) || it.equals("GERENTE", ignoreCase = true) }
 
     if (state.plansVisible && !isStaff) {
-        MembershipPlansSheet(state, onDismiss = viewModel::hidePlans, onRetry = viewModel::showPlans)
+        MembershipPlansSheet(
+            state,
+            onDismiss = viewModel::hidePlans,
+            onRetry = viewModel::showPlans,
+            onSelectPlan = viewModel::selectPlan,
+            onSubmitRequest = viewModel::submitPlanRequest
+        )
     }
 
     Column(

@@ -134,18 +134,10 @@ fun HomeScreen(
                 .padding(16.dp)
         ) {
             val memberName = state.profile?.firstName ?: "Socio"
-            if (LocalGymVipSystemTheme.current) {
-                HomeWelcomeCard(
-                    memberName = memberName,
-                    onMembershipClick = { onNavigateTab(MainTab.MEMBERSHIP) }
-                )
-            } else {
-                Text(
-                    text = "¡Hola, $memberName!",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-            }
+            HomeWelcomeCard(
+                memberName = memberName,
+                onMembershipClick = { onNavigateTab(MainTab.MEMBERSHIP) }
+            )
             Spacer(modifier = Modifier.height(10.dp))
 
             Card(
@@ -286,43 +278,31 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 QuickActionCard(
-                    icon = Icons.Outlined.FitnessCenter,
-                    title = "Servicios e instalaciones",
-                    subtitle = "Conoce el gimnasio",
-                    onClick = onNavigateServices,
-                    modifier = Modifier.weight(1f).fillMaxHeight()
-                )
-                QuickActionCard(
                     icon = Icons.AutoMirrored.Outlined.HelpOutline,
                     title = "Ayuda y preguntas frecuentes",
                     subtitle = "Consulta y contacta a recepción",
                     onClick = onNavigateFaq,
                     modifier = Modifier.weight(1f).fillMaxHeight()
                 )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 QuickActionCard(
                     icon = Icons.AutoMirrored.Outlined.ReceiptLong,
                     title = "Mis pagos",
                     subtitle = "Historial en PEN",
                     onClick = { onNavigateTab(MainTab.MEMBERSHIP) },
-                    modifier = Modifier.weight(1f)
-                )
-                QuickActionCard(
-                    icon = MainTab.CATALOG.navigationIcon,
-                    title = "Catálogo",
-                    subtitle = "Planes y suplementos",
-                    onClick = { onNavigateTab(MainTab.CATALOG) },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
             }
 
             Spacer(modifier = Modifier.height(12.dp))
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                QuickActionCard(
+                    icon = MainTab.CATALOG.navigationIcon,
+                    title = "Catálogo",
+                    subtitle = "Suplementos y promociones",
+                    onClick = { onNavigateTab(MainTab.CATALOG) },
+                    modifier = Modifier.weight(1f)
+                )
                 QuickActionCard(
                     icon = Icons.Outlined.FitnessCenter,
                     title = "Entrenamiento de hoy",
@@ -330,6 +310,11 @@ fun HomeScreen(
                     onClick = { onNavigateTab(MainTab.TRAINING) },
                     modifier = Modifier.weight(1f)
                 )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 QuickActionCard(
                     icon = Icons.Outlined.CalendarMonth,
                     title = "Clases y reservas",
@@ -350,10 +335,10 @@ fun HomeScreen(
                     modifier = Modifier.weight(1f)
                 )
                 QuickActionCard(
-                    icon = Icons.Outlined.LocationOn,
-                    title = "Gimnasios y sedes",
-                    subtitle = "Explorar ubicaciones",
-                    onClick = onNavigateGymExplorer,
+                    icon = MainTab.INBOX.navigationIcon,
+                    title = "Avisos",
+                    subtitle = "Comunicados del club",
+                    onClick = { onNavigateTab(MainTab.INBOX) },
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -361,13 +346,6 @@ fun HomeScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                QuickActionCard(
-                    icon = MainTab.INBOX.navigationIcon,
-                    title = "Avisos",
-                    subtitle = "Comunicados del club",
-                    onClick = { onNavigateTab(MainTab.INBOX) },
-                    modifier = Modifier.weight(1f)
-                )
                 QuickActionCard(
                     icon = MainTab.PROFILE.navigationIcon,
                     title = "Mi perfil",

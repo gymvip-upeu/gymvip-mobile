@@ -89,9 +89,9 @@ fun ActivationScreen(
 
     // Reglas de validación en tiempo real (consistentes con Spring Boot MemberWorkspaceService)
     val hasMinLength = newPassword.length >= 12
-    val hasUpper = newPassword.any { it.isUpperCase() }
-    val hasLower = newPassword.any { it.isLowerCase() }
-    val hasDigit = newPassword.any { it.isDigit() }
+    val hasUpper = newPassword.any { it in 'A'..'Z' }
+    val hasLower = newPassword.any { it in 'a'..'z' }
+    val hasDigit = newPassword.any { it in '0'..'9' }
     val passwordsMatch = newPassword.isNotEmpty() && newPassword == confirmPassword
 
     fun validateAndSubmit() {
@@ -172,13 +172,13 @@ fun ActivationScreen(
                     localValidationError = null
                 },
                 label = { Text("Código del enlace de activación") },
-                placeholder = { Text("Ej: ACT-9821-X9") },
+                placeholder = { Text("Pega el código recibido por correo") },
                 singleLine = true,
                 leadingIcon = {
                     Icon(Icons.Outlined.Key, contentDescription = null, tint = accent)
                 },
                 keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Characters,
+                    capitalization = KeyboardCapitalization.None,
                     keyboardType = KeyboardType.Ascii
                 ),
                 modifier = Modifier.fillMaxWidth(),
@@ -314,7 +314,7 @@ fun ActivationScreen(
 
             Button(
                 onClick = { validateAndSubmit() },
-                enabled = !state.isLoading,
+                enabled = !state.isLoading && com.gymvip.mobile.domain.usecase.MemberPasswordPolicy.isValid(newPassword) && passwordsMatch && activationToken.isNotBlank(),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp),

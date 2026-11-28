@@ -101,14 +101,14 @@ fun LoginScreen(
             ContextualHelpCard(
                 screenKey = "login_help",
                 title = "Acceso a GYM VIP",
-                description = "Ingrese con su correo o código de socio. Si se inscribió recientemente en recepción, presione 'Activar cuenta' para configurar su contraseña."
+                description = "Ingresa con el correo electrónico asociado a tu cuenta. Si recién recibiste el acceso en recepción, activa tu cuenta para definir tu contraseña."
             )
 
             Spacer(modifier = Modifier.height(20.dp))
             OutlinedTextField(
                 value = email,
                 onValueChange = { email = it },
-                label = { Text("Correo o Código de Socio") },
+                label = { Text("Correo electrónico") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 modifier = Modifier.fillMaxWidth(),
