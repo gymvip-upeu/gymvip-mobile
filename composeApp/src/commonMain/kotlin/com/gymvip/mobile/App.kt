@@ -52,6 +52,7 @@ import com.gymvip.mobile.presentation.screen.permissions.AppPermissionsScreen
 import com.gymvip.mobile.presentation.screen.permissions.PostLoginPermissionsScreen
 import com.gymvip.mobile.presentation.screen.preferences.PreferencesScreen
 import com.gymvip.mobile.presentation.screen.profile.EditProfileScreen
+import com.gymvip.mobile.presentation.screen.profile.ProfileAccountSheet
 import com.gymvip.mobile.presentation.screen.profile.ProfileScreen
 import com.gymvip.mobile.presentation.screen.settings.AccountSecurityScreen
 import com.gymvip.mobile.presentation.screen.settings.ConfirmEmailScreen
@@ -121,6 +122,13 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
         var currentTab by remember { mutableStateOf(MainTab.HOME) }
 
         val profileAccountId = authState.authenticatedProfile?.accountId?.takeIf { it.isNotBlank() }
+        var showProfileSheet by remember(profileAccountId) { mutableStateOf(false) }
+        var profileAvatarSeed by remember(profileAccountId) {
+            mutableStateOf(profileAccountId.orEmpty().ifBlank { "atleta_vip" })
+        }
+        LaunchedEffect(profileAccountId) {
+            profileAccountId?.let { profileAvatarSeed = AppContainer.configRepository.getAvatarSeed(it) }
+        }
         val pendingPush by com.gymvip.mobile.notification.PushNavigation.pending.collectAsState()
         val inboxRevision by com.gymvip.mobile.notification.PushNavigation.inboxRevision.collectAsState()
         var requestedInboxItem by remember(profileAccountId) { mutableStateOf<String?>(null) }
@@ -179,7 +187,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
         }
 
         val parentDestination = when (val destination = currentDestination) {
-            NavDestination.Settings -> NavDestination.Main(MainTab.PROFILE)
+            NavDestination.Settings -> NavDestination.Main(currentTab)
             NavDestination.Faq, NavDestination.Services, NavDestination.MemberCheckInScanner,
             NavDestination.ClassReservations -> NavDestination.Main(MainTab.HOME)
             NavDestination.GymExplorer -> if (authState.isAuthenticated) NavDestination.Main(MainTab.HOME) else NavDestination.Login
@@ -605,9 +613,19 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                 val isStaff = userRoles.any { it != "CLIENTE" } && !isClient
                 val isExecutive = userRoles.any { it == "ADMIN" || it == "SUPER_ADMIN" || it == "ADMIN_EMPRESA" || it == "GERENTE" || it == "GERENTE_GENERAL" || it == "GERENTE_SEDE" }
                 val visibleTabs = when {
-                    isClient -> listOf(MainTab.HOME, MainTab.MEMBERSHIP, MainTab.TRAINING, MainTab.CATALOG, MainTab.PROFILE)
-                    userRoles.contains("AUDITOR") || userRoles.contains("AUDITOR_EMPRESA") -> listOf(MainTab.HOME, MainTab.PROFILE)
-                    else -> listOf(MainTab.HOME, MainTab.CATALOG, MainTab.INBOX, MainTab.PROFILE)
+                    isClient -> listOf(MainTab.HOME, MainTab.MEMBERSHIP, MainTab.TRAINING, MainTab.CATALOG)
+                    userRoles.contains("AUDITOR") || userRoles.contains("AUDITOR_EMPRESA") -> listOf(MainTab.HOME, MainTab.INBOX)
+                    else -> listOf(MainTab.HOME, MainTab.CATALOG, MainTab.INBOX)
+                }
+                val selectTab: (MainTab) -> Unit = { tab ->
+                    if (tab == MainTab.PROFILE) {
+                        showProfileSheet = true
+                        com.gymvip.mobile.telemetry.VipAnalyticsTracker.logScreenView(tab.name)
+                    } else {
+                        currentTab = tab
+                        currentDestination = NavDestination.Main(tab)
+                        com.gymvip.mobile.telemetry.VipAnalyticsTracker.logScreenView(tab.name)
+                    }
                 }
 
                 LaunchedEffect(preferencesState.showGuides, authState.isAuthenticated) {
@@ -678,13 +696,21 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                             isStaff = isStaff,
                             currentDestination = currentDestination,
                             currentTab = currentTab,
-                            onSelectTab = { tab ->
-                                currentTab = tab
-                                currentDestination = NavDestination.Main(tab)
-                            },
+                            onSelectTab = selectTab,
                             onNavigate = { target -> currentDestination = target },
                             onLogout = authViewModel::logout,
-                            onCloseDrawer = { coroutineScope.launch { drawerState.close() } }
+                            onCloseDrawer = { coroutineScope.launch { drawerState.close() } },
+                            onSyncData = {
+                                catalogViewModel.refresh()
+                                favoritesViewModel.syncPending()
+                                membershipViewModel.refresh()
+                                homeViewModel.refreshAll()
+                                inboxViewModel.refresh()
+                                coroutineScope.launch {
+                                    AppContainer.enterpriseTrainingRepository.syncPendingWorkouts(accountId)
+                                    if (userRoles.contains("CLIENTE")) refreshOrders()
+                                }
+                            }
                         )
                     }
                 ) {
@@ -700,26 +726,8 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                                     MainTab.PROFILE -> "Mi Perfil"
                                 },
                                 onOpenDrawer = { coroutineScope.launch { drawerState.open() } },
-                                onOpenInbox = if (currentTab != MainTab.INBOX) {
-                                    {
-                                        currentTab = MainTab.INBOX
-                                        currentDestination = NavDestination.Main(MainTab.INBOX)
-                                    }
-                                } else null,
-                                onOpenSettings = if (currentTab == MainTab.PROFILE) {
-                                    { currentDestination = NavDestination.Settings }
-                                } else null,
-                                onSyncClick = {
-                                    catalogViewModel.refresh()
-                                    favoritesViewModel.syncPending()
-                                    membershipViewModel.refresh()
-                                    homeViewModel.refreshAll()
-                                    inboxViewModel.refresh()
-                                    coroutineScope.launch {
-                                        AppContainer.enterpriseTrainingRepository.syncPendingWorkouts(accountId)
-                                        if (userRoles.contains("CLIENTE")) refreshOrders()
-                                    }
-                                }
+                                profileAvatarSeed = profileAvatarSeed,
+                                onOpenProfile = { showProfileSheet = true }
                             )
                         },
                         bottomBar = {
@@ -727,11 +735,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                                 currentTab = currentTab,
                                 visibleTabs = visibleTabs,
                                 onTabSelected = { tab ->
-                                    if (tab in visibleTabs) {
-                                        currentTab = tab
-                                        currentDestination = NavDestination.Main(tab)
-                                        com.gymvip.mobile.telemetry.VipAnalyticsTracker.logScreenView(tab.name)
-                                    }
+                                    if (tab in visibleTabs) selectTab(tab)
                                 }
                             )
                         }
@@ -750,10 +754,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                                     isStaff = isStaff,
                                     userRoles = userRoles,
                                     preferredBranchName = preferencesState.preferredBranchName,
-                                    onNavigateTab = { tab ->
-                                        currentTab = tab
-                                        currentDestination = NavDestination.Main(tab)
-                                    },
+                                    onNavigateTab = selectTab,
                                     onNavigateCheckInScanner = { currentDestination = NavDestination.MemberCheckInScanner },
                                     onNavigateGymExplorer = { currentDestination = NavDestination.GymExplorer },
                                     onNavigateClasses = { currentDestination = NavDestination.ClassReservations },
@@ -796,11 +797,30 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                                     ProfileScreen(
                                         viewModel = it,
                                         userRoles = userRoles,
-                                        onNavigateAdminScanner = { currentDestination = NavDestination.AdminScanner }
+                                        onNavigateAdminScanner = { currentDestination = NavDestination.AdminScanner },
+                                        onAvatarSeedChanged = { profileAvatarSeed = it }
                                     )
                                 }
                             }
                         }
+                    }
+                }
+                if (showProfileSheet) {
+                    profileViewModel?.let { viewModel ->
+                        ProfileAccountSheet(
+                            viewModel = viewModel,
+                            userRoles = userRoles,
+                            onDismiss = { showProfileSheet = false },
+                            onOpenSettings = {
+                                showProfileSheet = false
+                                currentDestination = NavDestination.Settings
+                            },
+                            onNavigateAdminScanner = {
+                                showProfileSheet = false
+                                currentDestination = NavDestination.AdminScanner
+                            },
+                            onAvatarSeedChanged = { profileAvatarSeed = it }
+                        )
                     }
                 }
             }

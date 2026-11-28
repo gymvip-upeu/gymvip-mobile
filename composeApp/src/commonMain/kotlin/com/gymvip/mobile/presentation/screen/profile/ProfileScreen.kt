@@ -64,7 +64,9 @@ import kotlinx.datetime.toLocalDateTime
 fun ProfileScreen(
     viewModel: ProfileViewModel,
     userRoles: List<String> = emptyList(),
-    onNavigateAdminScanner: () -> Unit = {}
+    onNavigateAdminScanner: () -> Unit = {},
+    onAvatarSeedChanged: (String) -> Unit = {},
+    modifier: Modifier = Modifier
 ) {
     val followsSystem = LocalGymVipSystemTheme.current
     val accent = if (followsSystem) MaterialTheme.colorScheme.primary else GoldPrimary
@@ -94,6 +96,7 @@ fun ProfileScreen(
             currentSeed = avatarSeed,
             onSelectAvatar = { newSeed ->
                 avatarSeed = newSeed
+                onAvatarSeedChanged(newSeed)
                 showAvatarDialog = false
                 if (accountId.isNotBlank()) {
                     coroutineScope.launch {
@@ -106,7 +109,7 @@ fun ProfileScreen(
     }
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .verticalScroll(scrollState)

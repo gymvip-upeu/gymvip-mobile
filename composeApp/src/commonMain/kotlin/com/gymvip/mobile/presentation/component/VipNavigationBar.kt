@@ -35,7 +35,7 @@ fun VipNavigationBar(
     currentTab: MainTab,
     onTabSelected: (MainTab) -> Unit,
     modifier: Modifier = Modifier,
-    visibleTabs: List<MainTab> = listOf(MainTab.HOME, MainTab.MEMBERSHIP, MainTab.TRAINING, MainTab.CATALOG, MainTab.PROFILE)
+    visibleTabs: List<MainTab> = listOf(MainTab.HOME, MainTab.MEMBERSHIP, MainTab.TRAINING, MainTab.CATALOG, MainTab.INBOX)
 ) {
     val colors = MaterialTheme.colorScheme
     val followsSystem = LocalGymVipSystemTheme.current

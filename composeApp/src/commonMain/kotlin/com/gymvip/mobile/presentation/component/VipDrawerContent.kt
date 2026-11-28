@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material.icons.outlined.SportsGymnastics
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -50,7 +51,8 @@ fun VipDrawerContent(
     onSelectTab: (MainTab) -> Unit,
     onNavigate: (NavDestination) -> Unit,
     onLogout: () -> Unit,
-    onCloseDrawer: () -> Unit
+    onCloseDrawer: () -> Unit,
+    onSyncData: () -> Unit = {}
 ) {
     val scroll = rememberScrollState()
     ModalDrawerSheet(
@@ -188,6 +190,12 @@ fun VipDrawerContent(
                 icon = Icons.AutoMirrored.Outlined.HelpOutline,
                 selected = currentDestination == NavDestination.Faq,
                 onClick = { onNavigate(NavDestination.Faq); onCloseDrawer() }
+            )
+            DrawerNavItem(
+                label = "Sincronizar información",
+                icon = Icons.Outlined.Sync,
+                selected = false,
+                onClick = { onSyncData(); onCloseDrawer() }
             )
 
             DrawerSectionHeader("MI CUENTA")
