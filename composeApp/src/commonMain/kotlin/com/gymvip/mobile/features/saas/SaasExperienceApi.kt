@@ -44,6 +44,27 @@ class SaasExperienceApi(
             }
         }
 
+    suspend fun listCommercialChanges(): Result<List<CommercialChangeDto>> =
+        execute { client.get("$baseUrl/api/v1/organization/commercial-changes") }
+
+    suspend fun acceptCommercialChange(id: String, version: Int): Result<Unit> =
+        GymVipHttpClient.safeApiCall {
+            val response = client.post("$baseUrl/api/v1/organization/commercial-changes/$id/accept") {
+                contentType(ContentType.Application.Json)
+                setBody(AcceptCommercialChangeRequest(version))
+            }
+            if (!response.status.isSuccess()) throw GymVipHttpClient.parseResponseError(response)
+        }
+
+    suspend fun questionCommercialChange(id: String, message: String): Result<Unit> =
+        GymVipHttpClient.safeApiCall {
+            val response = client.post("$baseUrl/api/v1/organization/commercial-changes/$id/questions") {
+                contentType(ContentType.Application.Json)
+                setBody(CommercialQuestionRequest(message))
+            }
+            if (!response.status.isSuccess()) throw GymVipHttpClient.parseResponseError(response)
+        }
+
     suspend fun listGymReviews(organizationId: String): Result<List<GymReviewDto>> =
         execute { client.get("$baseUrl/api/v1/gyms/$organizationId/reviews") }
 

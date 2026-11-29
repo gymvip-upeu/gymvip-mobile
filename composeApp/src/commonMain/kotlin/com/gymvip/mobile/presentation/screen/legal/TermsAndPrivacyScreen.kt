@@ -119,7 +119,8 @@ fun TermsAndPrivacyScreen(
                     text = "GYM VIP ofrece esta aplicación como canal oficial de consulta para socios activos e inscritos. " +
                             "El código QR generado en la aplicación constituye un identificador dinámico personal e intransferible " +
                             "para verificación en el mostrador de recepción y no garantiza acceso físico por sí mismo. " +
-                            "Todo pago, renovación y cancelación de contratos se procesa exclusivamente en forma presencial en las instalaciones autorizadas.",
+                            "Los pagos se realizan mediante los canales habilitados por el gimnasio. Un pago digital se confirma después de su validación en el servidor. " +
+                            "Las empresas afiliadas reciben los reajustes comerciales con su motivo, versión y vigencia propuesta. Su administrador puede aceptar las condiciones o enviar una consulta antes de su aplicación. Los reajustes no alteran cobros anteriores.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

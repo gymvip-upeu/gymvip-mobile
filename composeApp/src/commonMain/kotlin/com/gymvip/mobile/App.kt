@@ -184,7 +184,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
             NavDestination.GymExplorer -> if (authState.isAuthenticated) NavDestination.Main(MainTab.HOME) else NavDestination.Login
             NavDestination.MemberSignup -> NavDestination.Login
             NavDestination.ExerciseCatalog, NavDestination.TrainingProgress -> NavDestination.Main(MainTab.TRAINING)
-            NavDestination.EditProfile, NavDestination.Preferences, NavDestination.Permissions,
+            NavDestination.CommercialChanges, NavDestination.EditProfile, NavDestination.Preferences, NavDestination.Permissions,
             NavDestination.AccountSecurity -> NavDestination.Settings
             NavDestination.ConfirmEmail -> NavDestination.AccountSecurity
             NavDestination.Cart -> NavDestination.Main(MainTab.CATALOG)
@@ -524,8 +524,28 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                     onPermissions = { currentDestination = NavDestination.Permissions },
                     onAppearance = { currentDestination = NavDestination.Preferences },
                     onTermsAndPrivacy = { currentDestination = NavDestination.TermsAndPrivacy() },
-                    onLogout = authViewModel::logout
+                    onLogout = authViewModel::logout,
+                    onCommercialChanges = if (com.gymvip.mobile.domain.model.AccountCapabilities(
+                            authState.authenticatedProfile?.roles.orEmpty(),
+                            authState.authenticatedProfile?.permissions
+                        ).canReviewCommercialChanges) {
+                        { currentDestination = NavDestination.CommercialChanges }
+                    } else null
                 )
+            }
+
+            is NavDestination.CommercialChanges -> {
+                val profile = authState.authenticatedProfile
+                val canReview = profile != null && com.gymvip.mobile.domain.model.AccountCapabilities(profile.roles, profile.permissions).canReviewCommercialChanges
+                if (authState.isAuthenticated && profile != null && canReview) {
+                    com.gymvip.mobile.features.saas.CommercialChangesScreen(
+                        api = AppContainer.saasExperienceApi,
+                        accountId = profile.accountId,
+                        onBack = { currentDestination = NavDestination.Settings }
+                    )
+                } else {
+                    LaunchedEffect(Unit) { currentDestination = NavDestination.Settings }
+                }
             }
 
             is NavDestination.AccountSecurity -> {
@@ -593,12 +613,14 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                 }
                 val accountId = authState.authenticatedProfile?.accountId ?: "unknown_account"
                 val userRoles = authState.authenticatedProfile?.roles.orEmpty()
-                val isClient = userRoles.contains("CLIENTE")
-                val isStaff = userRoles.any { it != "CLIENTE" } && !isClient
+                val capabilities = com.gymvip.mobile.domain.model.AccountCapabilities(userRoles, authState.authenticatedProfile?.permissions)
+                val isClient = capabilities.isClient
+                val isStaff = !isClient
                 val isExecutive = userRoles.any { it == "ADMIN" || it == "SUPER_ADMIN" || it == "ADMIN_EMPRESA" || it == "GERENTE" || it == "GERENTE_GENERAL" || it == "GERENTE_SEDE" }
                 val visibleTabs = when {
                     isClient -> listOf(MainTab.HOME, MainTab.MEMBERSHIP, MainTab.TRAINING, MainTab.CATALOG, MainTab.PROFILE)
-                    userRoles.contains("AUDITOR") || userRoles.contains("AUDITOR_EMPRESA") -> listOf(MainTab.HOME, MainTab.PROFILE)
+                        .filter { it != MainTab.CATALOG || capabilities.canBrowseCatalog }
+                    !capabilities.canBrowseCatalog -> listOf(MainTab.HOME, MainTab.PROFILE)
                     else -> listOf(MainTab.HOME, MainTab.CATALOG, MainTab.INBOX, MainTab.PROFILE)
                 }
 
@@ -668,11 +690,17 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                             preferredBranchName = preferencesState.preferredBranchName,
                             isClient = isClient,
                             isStaff = isStaff,
+                            canBrowseCatalog = capabilities.canBrowseCatalog,
+                            onCommercialChanges = if (capabilities.canReviewCommercialChanges) {
+                                { currentDestination = NavDestination.CommercialChanges }
+                            } else null,
                             currentDestination = currentDestination,
                             currentTab = currentTab,
                             onSelectTab = { tab ->
-                                currentTab = tab
-                                currentDestination = NavDestination.Main(tab)
+                                if (tab in visibleTabs) {
+                                    currentTab = tab
+                                    currentDestination = NavDestination.Main(tab)
+                                }
                             },
                             onNavigate = { target -> currentDestination = target },
                             onLogout = authViewModel::logout,
@@ -764,7 +792,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                                     onOpenProgress = { currentDestination = NavDestination.TrainingProgress },
                                     onOpenClasses = { currentDestination = NavDestination.ClassReservations }
                                 )
-                                MainTab.CATALOG -> CatalogScreen(
+                                MainTab.CATALOG -> if (capabilities.canBrowseCatalog) CatalogScreen(
                                     catalogViewModel = catalogViewModel,
                                     favoritesViewModel = favoritesViewModel,
                                     receptionWhatsAppNumber = AppContainer.configRepository.receptionWhatsAppNumber,
