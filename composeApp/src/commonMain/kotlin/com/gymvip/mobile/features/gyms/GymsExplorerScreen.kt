@@ -60,6 +60,8 @@ fun GymsExplorerScreen(
     repository: EnterpriseTrainingRepository,
     saasApi: SaasExperienceApi,
     canReview: Boolean = false,
+    canPurchaseMembership: Boolean = false,
+    onMembershipActivated: () -> Unit = {},
     onBranchSelected: (PublishedBranchDto) -> Unit,
     onBack: () -> Unit
 ) {
@@ -83,6 +85,7 @@ fun GymsExplorerScreen(
     var loading by remember { mutableStateOf(true) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var noticeMsg by remember { mutableStateOf<String?>(null) }
+    var hasPendingMembership by remember(accountId) { mutableStateOf(false) }
 
     suspend fun loadGyms() {
         loading = true
@@ -134,6 +137,14 @@ fun GymsExplorerScreen(
             }) { Text("Afiliar mi empresa") }
 
             CompanyRequestTracking(saasApi)
+
+            if (canPurchaseMembership) {
+                CurrentDirectoryMembership(
+                    api = saasApi,
+                    onPendingChanged = { hasPendingMembership = it },
+                    onMembershipActivated = onMembershipActivated
+                )
+            }
 
             GuideHint(
                 title = "Gimnasio favorito vs membresía",
@@ -343,6 +354,12 @@ fun GymsExplorerScreen(
                                             Text("Servicios: ${branch.servicesSummary}", style = MaterialTheme.typography.bodySmall)
                                         }
                                         Spacer(modifier = Modifier.height(4.dp))
+                                        GymMembershipPlans(
+                                            branchId = branch.id,
+                                            api = saasApi,
+                                            canPurchase = canPurchaseMembership && !hasPendingMembership,
+                                            onMembershipActivated = onMembershipActivated
+                                        )
                                         if (isPreferred) {
                                             OutlinedButton(onClick = {}, enabled = false) {
                                                 Text("Sede preferida actual")

@@ -5,7 +5,7 @@ data class AccountCapabilities(val roles: List<String>, val permissions: List<St
     private val normalized = roles.normalizedAccountRoles().toSet()
     val isClient = "CLIENTE" in normalized
     val canReviewCommercialChanges = !isClient && normalized.any { it == "ADMIN_EMPRESA" || it == "ADMIN" }
-    val canBrowseCatalog = if (permissions != null) {
+    val canBrowseCatalog = if (isClient) true else if (permissions != null) {
         "inventory.read" in permissions || "supplements.stock.read" in permissions
     } else normalized.any {
         it in setOf("CLIENTE", "SUPER_ADMIN", "ADMIN", "ADMIN_EMPRESA", "GERENTE", "GERENTE_GENERAL",

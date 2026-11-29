@@ -224,7 +224,8 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
 
                 val consent = AppContainer.legalConsentRepository.fetchConsent(accountId).getOrNull()
                 val hasRequiredConsent = consent?.let {
-                    it.termsAccepted && it.privacyAcknowledged && it.documentVersion == "v1.0"
+                    it.termsAccepted && it.privacyAcknowledged &&
+                        it.documentVersion == com.gymvip.mobile.domain.model.CURRENT_TERMS_VERSION
                 } ?: false
 
                 if (!hasRequiredConsent) {
@@ -431,13 +432,15 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
             }
 
             is NavDestination.GymExplorer -> {
-                val accountId = authState.authenticatedProfile?.accountId ?: "public"
+                val accountId = authState.authenticatedProfile?.accountId ?: authState.directoryAccountId ?: "public"
                 GymsExplorerScreen(
                     accountId = accountId,
                     preferredBranchName = preferencesState.preferredBranchName,
                     repository = AppContainer.enterpriseTrainingRepository,
                     saasApi = AppContainer.saasExperienceApi,
                     canReview = authState.authenticatedProfile?.roles?.contains("CLIENTE") == true,
+                    canPurchaseMembership = authState.directoryOnly && authState.directoryAccountId != null,
+                    onMembershipActivated = { authViewModel.checkSession() },
                     onBranchSelected = {
                         currentDestination = if (authState.isAuthenticated) NavDestination.Main(currentTab) else NavDestination.Login
                     },
@@ -489,6 +492,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
             is NavDestination.ClassReservations -> {
                 ClassesReservationsScreen(
                     repository = AppContainer.enterpriseTrainingRepository,
+                    canReserve = authState.isAuthenticated && authState.authenticatedProfile?.roles?.contains("CLIENTE") == true,
                     onBack = { currentDestination = NavDestination.Main(MainTab.HOME) }
                 )
             }
@@ -730,14 +734,16 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                                     { currentDestination = NavDestination.Settings }
                                 } else null,
                                 onSyncClick = {
-                                    catalogViewModel.refresh()
-                                    favoritesViewModel.syncPending()
+                                    if (capabilities.canBrowseCatalog) catalogViewModel.refresh()
+                                    if (isClient) favoritesViewModel.syncPending()
                                     membershipViewModel.refresh()
                                     homeViewModel.refreshAll()
                                     inboxViewModel.refresh()
                                     coroutineScope.launch {
-                                        AppContainer.enterpriseTrainingRepository.syncPendingWorkouts(accountId)
-                                        if (userRoles.contains("CLIENTE")) refreshOrders()
+                                        if (isClient) {
+                                            AppContainer.enterpriseTrainingRepository.syncPendingWorkouts(accountId)
+                                            refreshOrders()
+                                        }
                                     }
                                 }
                             )

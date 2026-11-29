@@ -47,6 +47,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun ClassesReservationsScreen(
     repository: EnterpriseTrainingRepository,
+    canReserve: Boolean = false,
     onBack: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -83,8 +84,9 @@ fun ClassesReservationsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             GuideHint(
-                title = "Validación de cupos en servidor",
-                description = "Toda reserva verifica tu membresía vigente y disponibilidad de cupos en tiempo real para evitar sobreocupación o reservas duplicadas."
+                title = if (canReserve) "Reserva tu próxima clase" else "Programación de clases",
+                description = if (canReserve) "Consulta horarios y reserva con tu membresía vigente. Recibirás la confirmación en tu cuenta."
+                    else "Consulta horarios y disponibilidad de tu ámbito. La gestión de participantes está disponible en Clases y Entrenamiento del portal web."
             )
 
             if (!feedback.isNullOrBlank()) {
@@ -112,7 +114,7 @@ fun ClassesReservationsScreen(
                             Text("Horario: ${formatClassTime(item.startsAt)} (${item.durationMinutes} min)", style = MaterialTheme.typography.bodySmall)
                             Text("Cupos disponibles: $available / ${item.capacity}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                             Spacer(modifier = Modifier.height(6.dp))
-                            if (item.reservedByMe) {
+                            if (canReserve && item.reservedByMe) {
                                 Text(
                                     if (item.myReservationStatus == "LISTA_ESPERA") "En lista de espera" else "Reserva confirmada",
                                     color = MaterialTheme.colorScheme.primary
@@ -126,7 +128,7 @@ fun ClassesReservationsScreen(
                                         changingClass = null
                                     }
                                 }, modifier = Modifier.fillMaxWidth()) { Text(if (item.myReservationStatus == "LISTA_ESPERA") "Salir de lista de espera" else "Cancelar reserva") }
-                            } else {
+                            } else if (canReserve) {
                                 Button(enabled = changingClass == null, onClick = {
                                     changingClass = item.id
                                     scope.launch {
