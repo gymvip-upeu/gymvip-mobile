@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.gymvip.mobile.data.remote.api.MemberSignupApi
 import com.gymvip.mobile.data.remote.api.MemberSignupChallenge
 import com.gymvip.mobile.data.remote.api.MemberSignupRequest
+import com.gymvip.mobile.domain.model.CURRENT_TERMS_VERSION
 import com.gymvip.mobile.domain.error.AppError
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
@@ -49,7 +50,7 @@ fun MemberSignupScreen(api: MemberSignupApi, onBack: () -> Unit, onExplore: () -
 
     fun requestCodes() {
         val request = MemberSignupRequest(firstName.trim(), lastName.trim(), dni, birthDate.trim(),
-            email.trim(), "+51" + phone, accepted)
+            email.trim(), "+51" + phone, accepted, termsVersion = CURRENT_TERMS_VERSION)
         if (runCatching { LocalDate.parse(request.birthDate) }.isFailure ||
             !request.email.matches(Regex("[^@ ]+@[^@ ]+[.][^@ ]+")) ||
             phone.length != 9 || !phone.startsWith('9')) {
@@ -116,6 +117,7 @@ fun MemberSignupScreen(api: MemberSignupApi, onBack: () -> Unit, onExplore: () -
                     SignupField("Fecha de nacimiento (AAAA-MM-DD)", birthDate, { birthDate = it.take(10) })
                     SignupField("Correo electrónico", email, { email = it.take(150) }, KeyboardType.Email)
                     SignupField("WhatsApp (+51)", phone, { phone = it.filter(Char::isDigit).take(9) }, KeyboardType.Phone)
+                    Text("Términos " + CURRENT_TERMS_VERSION + ". La membresía y los servicios dependen del gimnasio y plan elegidos. Los pagos digitales se confirman en el servidor. Los reajustes de las empresas se comunican con motivo, versión y vigencia para su aceptación o consulta.")
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = accepted, onCheckedChange = { accepted = it })
                         Text("Acepto los términos y la política de privacidad.")

@@ -18,7 +18,8 @@ data class MemberSignupRequest(
     val birthDate: String,
     val email: String,
     val phone: String,
-    val acceptedTerms: Boolean
+    val acceptedTerms: Boolean,
+    val termsVersion: String? = null
 ) {
     override fun toString() = "MemberSignupRequest(datos omitidos)"
 }

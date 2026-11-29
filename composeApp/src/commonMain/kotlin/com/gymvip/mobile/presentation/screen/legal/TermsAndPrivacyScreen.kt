@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.gymvip.mobile.domain.model.CURRENT_TERMS_VERSION
 import com.gymvip.mobile.domain.repository.LegalConsentRepository
 import kotlinx.coroutines.launch
 import com.gymvip.mobile.presentation.theme.accentForeground
@@ -92,7 +93,7 @@ fun TermsAndPrivacyScreen(
         }
 
         Spacer(modifier = Modifier.height(16.dp))
-
+        Text("Versión " + CURRENT_TERMS_VERSION, style = MaterialTheme.typography.bodySmall)
         Text(
             text = "CONSENTIMIENTOS OBLIGATORIOS (USO ESENCIAL DEL SERVICIO)",
             style = MaterialTheme.typography.labelSmall,
