@@ -32,7 +32,7 @@ data class CommercialChangeDto(
 )
 
 @Serializable
-data class AcceptCommercialChangeRequest(val version: Int, val termsAccepted: Boolean = true)
+data class AcceptCommercialChangeRequest(val version: Int, val termsAccepted: Boolean)
 
 @Serializable
 data class CommercialQuestionRequest(val message: String)

@@ -51,7 +51,7 @@ class SaasExperienceApi(
         GymVipHttpClient.safeApiCall {
             val response = client.post("$baseUrl/api/v1/organization/commercial-changes/$id/accept") {
                 contentType(ContentType.Application.Json)
-                setBody(AcceptCommercialChangeRequest(version))
+                setBody(AcceptCommercialChangeRequest(version, termsAccepted = true))
             }
             if (!response.status.isSuccess()) throw GymVipHttpClient.parseResponseError(response)
         }
