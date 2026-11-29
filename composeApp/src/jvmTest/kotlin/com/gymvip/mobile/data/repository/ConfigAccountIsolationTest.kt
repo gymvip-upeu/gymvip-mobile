@@ -27,6 +27,28 @@ class ConfigAccountIsolationTest {
             assertEquals("LIGHT",reopened.getThemePreference().first())
         } finally { driver.close() }
     }
+    @Test fun fontScaleAndSavedTimestampIsolatePerAccountAndResetExplicitly() = runTest {
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        GymVipDatabase.Schema.create(driver)
+        try {
+            val db = GymVipDatabase(driver)
+            val repo = ConfigRepositoryImpl(db)
+            repo.setActiveAccount("account-1")
+            assertEquals(0f, repo.getFontScale().first())
+            repo.setFontScale(1.30f)
+            assertTrue((repo.getLastSavedEpochMs().first() ?: 0L) > 0L)
+
+            repo.setActiveAccount("account-2")
+            assertEquals(0f, repo.getFontScale().first())
+            assertEquals(null, repo.getLastSavedEpochMs().first())
+
+            repo.setActiveAccount("account-1")
+            assertEquals(1.30f, repo.getFontScale().first())
+            repo.resetAllPreferences()
+            assertEquals(0f, repo.getFontScale().first())
+            assertEquals("SYSTEM", repo.getThemePreference().first())
+        } finally { driver.close() }
+    }
     @Test fun deviceOnboardingRemainsSharedAndBiometricsRemainPerAccount() = runTest {
         val driver=JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
         GymVipDatabase.Schema.create(driver)

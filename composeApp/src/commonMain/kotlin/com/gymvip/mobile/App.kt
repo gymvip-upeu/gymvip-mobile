@@ -787,7 +787,10 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                                     ProfileScreen(
                                         viewModel = it,
                                         userRoles = userRoles,
-                                        onNavigateAdminScanner = { currentDestination = NavDestination.AdminScanner }
+                                        onNavigateAdminScanner = { currentDestination = NavDestination.AdminScanner },
+                                        onEditProfile = if (isClient) {
+                                            { currentDestination = NavDestination.EditProfile }
+                                        } else null
                                     )
                                 }
                             }

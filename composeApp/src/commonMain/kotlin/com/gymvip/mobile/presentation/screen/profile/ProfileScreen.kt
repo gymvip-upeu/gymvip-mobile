@@ -64,7 +64,8 @@ import kotlinx.datetime.toLocalDateTime
 fun ProfileScreen(
     viewModel: ProfileViewModel,
     userRoles: List<String> = emptyList(),
-    onNavigateAdminScanner: () -> Unit = {}
+    onNavigateAdminScanner: () -> Unit = {},
+    onEditProfile: (() -> Unit)? = null
 ) {
     val followsSystem = LocalGymVipSystemTheme.current
     val accent = if (followsSystem) MaterialTheme.colorScheme.primary else GoldPrimary
@@ -232,6 +233,17 @@ fun ProfileScreen(
                 }
                 ProfileDataRow("Teléfono de contacto:", profile?.phone?.takeIf { it.isNotBlank() } ?: "No registrado")
                 ProfileDataRow("Última sincronización:", formatSyncDate(profile?.lastSyncedAt))
+                if (onEditProfile != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = onEditProfile,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Editar mis datos y teléfono")
+                    }
+                }
             }
         }
 
