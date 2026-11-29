@@ -4,7 +4,7 @@ enum class MainTab(val title: String) {
     HOME("Inicio"),
     MEMBERSHIP("Membresía"),
     TRAINING("Entreno"),
-    CATALOG("Tienda"),
+    CATALOG("Catálogo"),
     INBOX("Avisos"),
     PROFILE("Perfil")
 }

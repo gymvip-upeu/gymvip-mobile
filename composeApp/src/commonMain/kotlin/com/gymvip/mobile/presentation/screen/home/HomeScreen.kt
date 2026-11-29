@@ -205,11 +205,7 @@ fun HomeScreen(
                 color = MaterialTheme.colorScheme.onBackground
             )
             Spacer(modifier = Modifier.height(8.dp))
-            if (isStaff) {
-                Text("Membresía de socio no disponible para esta cuenta de gestión.", style = MaterialTheme.typography.bodyMedium)
-            } else {
-                MembershipStatusCard(membership = state.membership)
-            }
+            MembershipStatusCard(membership = state.membership)
 
             Spacer(modifier = Modifier.height(16.dp))
 
