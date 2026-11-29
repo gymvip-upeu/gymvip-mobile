@@ -98,7 +98,7 @@ fun CommercialChangesScreen(api: SaasExperienceApi, accountId: String, onBack: (
                     Text(commercialStatusLabel(change.status), color = MaterialTheme.colorScheme.primary)
                     Text(change.motive)
                     Text("Comisión por membresía cobrada: " + (kotlin.math.round(change.percentageRate * 10000) / 100) + " %")
-                    Text("Sedes: " + change.maxBranches + " · Usuarios: " + change.maxUsers)
+                    Text("Sedes: " + change.maxBranches + " · Cuentas de personal: " + change.maxUsers)
                     Text("Vigencia propuesta: " + commercialDateLabel(change.effectiveAt))
                     Text(change.termsText, style = MaterialTheme.typography.bodyMedium)
                     change.consultationText?.let { Text("Consulta enviada: " + it) }
