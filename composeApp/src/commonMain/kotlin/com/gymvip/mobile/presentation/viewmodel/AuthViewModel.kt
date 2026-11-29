@@ -36,7 +36,11 @@ data class AuthUiState(
     val secureCredentialStorageAvailable: Boolean = false,
     val errorMessage: String? = null,
     val successMessage: String? = null
-)
+) {
+    val preferenceAccountId: String?
+        get() = (authenticatedProfile?.accountId?.takeIf { isAuthenticated }
+            ?: directoryAccountId?.takeIf { directoryOnly })?.takeIf { it.isNotBlank() }
+}
 
 class AuthViewModel(
     private val loginUseCase: LoginUseCase,

@@ -101,8 +101,8 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
             }
         }
 
-        LaunchedEffect(authState.isAuthenticated, authState.authenticatedProfile?.accountId) {
-            val accountId = authState.authenticatedProfile?.accountId?.takeIf { authState.isAuthenticated }
+        LaunchedEffect(authState.preferenceAccountId) {
+            val accountId = authState.preferenceAccountId
             AppContainer.configRepository.setActiveAccount(accountId)
             LocalBiometricGate.enabled = if (accountId != null) {
                 AppContainer.configRepository.getBooleanPreference("biometric_lock_enabled", false)
