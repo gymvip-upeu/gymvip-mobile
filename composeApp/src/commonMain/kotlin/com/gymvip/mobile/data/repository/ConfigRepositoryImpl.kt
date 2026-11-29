@@ -12,11 +12,12 @@ class ConfigRepositoryImpl(private val database: GymVipDatabase) : ConfigReposit
         get() = com.gymvip.mobile.config.RuntimeSettings.receptionWhatsAppNumber
 
     private val _themePreference = MutableStateFlow("SYSTEM") // SYSTEM, DARK, LIGHT, DARK_GOLD
-    private val _fontScale = MutableStateFlow(1.0f) // 1.0f, 1.15f, 1.3f
+    private val _fontScale = MutableStateFlow(0f) // 0f = Sistema SO, 1.0f, 1.15f, 1.3f
     private val _highContrast = MutableStateFlow(false)
     private val _reduceMotion = MutableStateFlow(false)
     private val _showGuides = MutableStateFlow(true)
     private val _preferredBranchName = MutableStateFlow<String?>("VIP Center Fit — Sede Central")
+    private val _lastSavedEpochMs = MutableStateFlow<Long?>(null)
 
     private val deviceScope = "__device__"
     private val deviceKeys = setOf("onboarding_completed", "permissions_explainer_completed")
@@ -49,12 +50,13 @@ class ConfigRepositoryImpl(private val database: GymVipDatabase) : ConfigReposit
         _themePreference.value = resolved?.let { read(it, "theme") }
             ?.takeIf { it in setOf("SYSTEM", "DARK", "LIGHT", "DARK_GOLD", "BLUE_DARK", "BLUE_LIGHT") } ?: "SYSTEM"
         _fontScale.value = resolved?.let { read(it, "font_scale") }
-            ?.toFloatOrNull()?.coerceIn(0.85f, 1.4f) ?: 1.0f
+            ?.toFloatOrNull()?.let { if (it <= 0f) 0f else it.coerceIn(0.85f, 1.4f) } ?: 0f
         _highContrast.value = resolved?.let { read(it, "high_contrast") } == "true"
         _reduceMotion.value = resolved?.let { read(it, "reduce_motion") } == "true"
         _showGuides.value = resolved?.let { read(it, "show_guides") }?.toBooleanStrictOrNull() ?: true
         _preferredBranchName.value = resolved?.let { read(it, "preferred_branch_name") }?.takeIf(String::isNotBlank)
             ?: "VIP Center Fit — Sede Central"
+        _lastSavedEpochMs.value = resolved?.let { read(it, "appearance_saved_at_ms") }?.toLongOrNull()
     }
 
     override suspend fun fetchNoticeBanner(): String? {
@@ -68,6 +70,14 @@ class ConfigRepositoryImpl(private val database: GymVipDatabase) : ConfigReposit
         return if (value is Boolean && !remoteValue) defaultValue else remoteValue
     }
 
+    private fun markSavedTimestamp(scope: String) {
+        val now = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+        write(scope, "appearance_saved_at_ms", now.toString())
+        _lastSavedEpochMs.value = now
+    }
+
+    override fun getLastSavedEpochMs(): Flow<Long?> = _lastSavedEpochMs.asStateFlow()
+
     override fun getThemePreference(): Flow<String> = _themePreference.asStateFlow()
 
     override suspend fun setThemePreference(theme: String) {
@@ -75,6 +85,7 @@ class ConfigRepositoryImpl(private val database: GymVipDatabase) : ConfigReposit
             val scope = activeAccountId ?: return
             write(scope, "theme", theme)
             _themePreference.value = theme
+            markSavedTimestamp(scope)
         }
     }
 
@@ -82,9 +93,10 @@ class ConfigRepositoryImpl(private val database: GymVipDatabase) : ConfigReposit
 
     override suspend fun setFontScale(scale: Float) {
         val scope = activeAccountId ?: return
-        val valid = scale.coerceIn(0.85f, 1.4f)
+        val valid = if (scale <= 0f) 0f else scale.coerceIn(0.85f, 1.4f)
         write(scope, "font_scale", valid.toString())
         _fontScale.value = valid
+        markSavedTimestamp(scope)
     }
 
     override fun getHighContrast(): Flow<Boolean> = _highContrast.asStateFlow()
@@ -93,6 +105,7 @@ class ConfigRepositoryImpl(private val database: GymVipDatabase) : ConfigReposit
         val scope = activeAccountId ?: return
         write(scope, "high_contrast", enabled.toString())
         _highContrast.value = enabled
+        markSavedTimestamp(scope)
     }
 
     override fun getReduceMotion(): Flow<Boolean> = _reduceMotion.asStateFlow()
@@ -101,6 +114,7 @@ class ConfigRepositoryImpl(private val database: GymVipDatabase) : ConfigReposit
         val scope = activeAccountId ?: return
         write(scope, "reduce_motion", enabled.toString())
         _reduceMotion.value = enabled
+        markSavedTimestamp(scope)
     }
 
     override fun getShowGuides(): Flow<Boolean> = _showGuides.asStateFlow()
@@ -109,6 +123,7 @@ class ConfigRepositoryImpl(private val database: GymVipDatabase) : ConfigReposit
         _showGuides.value = enabled
         val scope = activeAccountId ?: return
         write(scope, "show_guides", enabled.toString())
+        markSavedTimestamp(scope)
     }
 
     override suspend fun resetGuidesAndTutorials() {
@@ -154,9 +169,10 @@ class ConfigRepositoryImpl(private val database: GymVipDatabase) : ConfigReposit
         val scope = activeAccountId ?: return
         database.gymVipDatabaseQueries.deletePreferencesByAccount(scope)
         _themePreference.value = "SYSTEM"
-        _fontScale.value = 1.0f
+        _fontScale.value = 0f
         _highContrast.value = false
         _reduceMotion.value = false
         _showGuides.value = true
+        markSavedTimestamp(scope)
     }
 }

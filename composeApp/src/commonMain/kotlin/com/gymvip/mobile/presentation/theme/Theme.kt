@@ -187,7 +187,7 @@ fun GymVipTheme(
 
 @Composable
 private fun rememberScaledTypography(scale: Float): Typography {
-    if (scale == 1.0f) return VipTypography
+    if (scale <= 0f || scale == 1.0f) return VipTypography
     fun scaleStyle(style: TextStyle): TextStyle {
         return style.copy(fontSize = (style.fontSize.value * scale).sp)
     }
