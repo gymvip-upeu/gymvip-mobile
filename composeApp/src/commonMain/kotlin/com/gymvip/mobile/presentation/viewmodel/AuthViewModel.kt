@@ -22,6 +22,7 @@ data class AuthUiState(
     val isLoading: Boolean = false,
     val isAuthenticated: Boolean = false,
     val directoryOnly: Boolean = false,
+    val directoryAccountId: String? = null,
     val mustChangePassword: Boolean = false,
     val mfaRequired: Boolean = false,
     val mfaChallengeToken: String? = null,
@@ -35,7 +36,11 @@ data class AuthUiState(
     val secureCredentialStorageAvailable: Boolean = false,
     val errorMessage: String? = null,
     val successMessage: String? = null
-)
+) {
+    val preferenceAccountId: String?
+        get() = (authenticatedProfile?.accountId?.takeIf { isAuthenticated }
+            ?: directoryAccountId?.takeIf { directoryOnly })?.takeIf { it.isNotBlank() }
+}
 
 class AuthViewModel(
     private val loginUseCase: LoginUseCase,
@@ -59,10 +64,12 @@ class AuthViewModel(
         authRepository.getAuthState().onEach { state ->
             when (state) {
                 AuthState.DirectoryOnly -> {
+                    val directoryAccountId = authRepository.getStoredAccountId()
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
                         isAuthenticated = false,
                         directoryOnly = true,
+                        directoryAccountId = directoryAccountId,
                         mustChangePassword = false,
                         mfaRequired = false,
                         authenticatedProfile = null,
@@ -77,6 +84,7 @@ class AuthViewModel(
                         isLoading = false,
                         isAuthenticated = true,
                         directoryOnly = false,
+                        directoryAccountId = null,
                         mustChangePassword = false,
                         mfaRequired = false,
                         mfaChallengeToken = null,
@@ -112,6 +120,7 @@ class AuthViewModel(
                 is AuthState.Unauthenticated -> {
                     _uiState.value = _uiState.value.copy(
                         directoryOnly = false,
+                        directoryAccountId = null,
                         isLoading = false,
                         isAuthenticated = false,
                         mustChangePassword = false,

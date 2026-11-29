@@ -11,6 +11,7 @@ import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 
@@ -29,6 +30,42 @@ class SaasExperienceApi(
             response.body()
         }
 
+    suspend fun trackCompanyRequest(trackingCode: String): Result<CompanyRequestStatusDto> {
+        val code = trackingCode.trim().uppercase()
+        if (!Regex("GYM-[A-Z0-9]{28}").matches(code)) {
+            return Result.failure(IllegalArgumentException("Revisa el código de seguimiento recibido."))
+        }
+        return execute { client.get("$baseUrl/api/v1/public/company-requests/$code") }
+    }
+
+    suspend fun listMembershipPlans(branchId: String): Result<List<DirectoryMembershipPlanDto>> =
+        execute { client.get("$baseUrl/api/v1/public/branches/$branchId/membership-plans") }
+
+    suspend fun createMembershipIntent(request: CreateMembershipIntentRequest): Result<DirectoryMembershipIntentDto> {
+        if (!request.termsAccepted) {
+            return Result.failure(IllegalArgumentException("Acepta las condiciones antes de continuar."))
+        }
+        return execute {
+            client.post("$baseUrl/api/v1/directory/membership-intents") {
+                contentType(ContentType.Application.Json)
+                setBody(request)
+            }
+        }
+    }
+
+    suspend fun getMembershipIntent(id: String): Result<DirectoryMembershipIntentDto> =
+        execute { client.get("$baseUrl/api/v1/directory/membership-intents/$id") }
+
+    suspend fun getCurrentMembershipIntent(): Result<DirectoryMembershipIntentDto?> =
+        GymVipHttpClient.safeApiCall {
+            val response = client.get("$baseUrl/api/v1/directory/membership-intents/current")
+            when {
+                response.status == HttpStatusCode.NoContent -> null
+                !response.status.isSuccess() -> throw GymVipHttpClient.parseResponseError(response)
+                else -> response.body<DirectoryMembershipIntentDto>()
+            }
+        }
+
     suspend fun listPublicGymsShowcase(
         query: String? = null, district: String? = null, city: String? = null,
         minPricePen: String? = null, maxPricePen: String? = null, amenity: String? = null
@@ -42,6 +79,27 @@ class SaasExperienceApi(
                 if (!maxPricePen.isNullOrBlank()) parameter("maxPricePen", maxPricePen)
                 if (!amenity.isNullOrBlank()) parameter("amenity", amenity)
             }
+        }
+
+    suspend fun listCommercialChanges(): Result<List<CommercialChangeDto>> =
+        execute { client.get("$baseUrl/api/v1/organization/commercial-changes") }
+
+    suspend fun acceptCommercialChange(id: String, version: Int): Result<Unit> =
+        GymVipHttpClient.safeApiCall {
+            val response = client.post("$baseUrl/api/v1/organization/commercial-changes/$id/accept") {
+                contentType(ContentType.Application.Json)
+                setBody(AcceptCommercialChangeRequest(version, termsAccepted = true))
+            }
+            if (!response.status.isSuccess()) throw GymVipHttpClient.parseResponseError(response)
+        }
+
+    suspend fun questionCommercialChange(id: String, message: String): Result<Unit> =
+        GymVipHttpClient.safeApiCall {
+            val response = client.post("$baseUrl/api/v1/organization/commercial-changes/$id/questions") {
+                contentType(ContentType.Application.Json)
+                setBody(CommercialQuestionRequest(message))
+            }
+            if (!response.status.isSuccess()) throw GymVipHttpClient.parseResponseError(response)
         }
 
     suspend fun listGymReviews(organizationId: String): Result<List<GymReviewDto>> =

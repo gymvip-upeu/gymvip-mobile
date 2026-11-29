@@ -22,6 +22,9 @@ data class LoginResponseDto(
     val accountId: String? = null,
     val email: String = "",
     val roles: List<String> = emptyList(),
+    val permissions: List<String>? = null,
+    val organizationId: String? = null,
+    val branchId: String? = null,
     val expiresAt: String? = null,
     val mfaRequired: Boolean = false,
     val directoryOnly: Boolean = false,
@@ -96,7 +99,10 @@ data class CurrentUserDto(
     val firstAccessPasswordRequired: Boolean = false,
     val mfaEnrollmentRequired: Boolean = false,
     val email: String = "",
-    val roles: List<JsonElement> = emptyList()
+    val roles: List<JsonElement> = emptyList(),
+    val permissions: List<String>? = null,
+    val organizationId: String? = null,
+    val branchId: String? = null
 ) {
     fun normalizedRoles(): List<String> = roles.mapNotNull { role ->
         when (role) {

@@ -26,6 +26,7 @@ sealed class NavDestination {
     data object ClassReservations : NavDestination()
     data object Faq : NavDestination()
     data object Settings : NavDestination()
+    data object CommercialChanges : NavDestination()
     data object EditProfile : NavDestination()
     data object Preferences : NavDestination()
     data object Services : NavDestination()

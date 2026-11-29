@@ -1,5 +1,7 @@
 package com.gymvip.mobile.domain.model
 
+const val CURRENT_TERMS_VERSION = "v2.1-2026-11-29"
+
 data class GymService(
     val id: String,
     val name: String,

@@ -45,6 +45,8 @@ fun VipDrawerContent(
     preferredBranchName: String,
     isClient: Boolean,
     isStaff: Boolean,
+    canBrowseCatalog: Boolean = true,
+    onCommercialChanges: (() -> Unit)? = null,
     currentDestination: NavDestination,
     currentTab: MainTab,
     onSelectTab: (MainTab) -> Unit,
@@ -150,7 +152,7 @@ fun VipDrawerContent(
                 )
             }
 
-            if (!isStaff || isClient) {
+            if (canBrowseCatalog && (!isStaff || isClient)) {
                 DrawerSectionHeader("TIENDA")
                 DrawerNavItem(
                     label = "Catálogo y favoritos",
@@ -166,8 +168,8 @@ fun VipDrawerContent(
                         onClick = { onNavigate(NavDestination.Cart); onCloseDrawer() }
                     )
                 }
-            } else {
-                DrawerSectionHeader("OPERACIONES STAFF")
+            } else if (canBrowseCatalog) {
+                DrawerSectionHeader("OPERACIÓN DE SEDE")
                 DrawerNavItem(
                     label = "Catálogo y stock",
                     icon = Icons.Outlined.ShoppingBag,
@@ -189,6 +191,16 @@ fun VipDrawerContent(
                 selected = currentDestination == NavDestination.Faq,
                 onClick = { onNavigate(NavDestination.Faq); onCloseDrawer() }
             )
+
+            onCommercialChanges?.let { open ->
+                DrawerSectionHeader("MI EMPRESA")
+                DrawerNavItem(
+                    label = "Condiciones de mi empresa",
+                    icon = Icons.Outlined.Badge,
+                    selected = currentDestination == NavDestination.CommercialChanges,
+                    onClick = { open(); onCloseDrawer() }
+                )
+            }
 
             DrawerSectionHeader("MI CUENTA")
             DrawerNavItem(

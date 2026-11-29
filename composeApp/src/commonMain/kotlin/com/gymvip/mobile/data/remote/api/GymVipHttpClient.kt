@@ -103,7 +103,13 @@ object GymVipHttpClient {
             val perfPlugin = createClientPlugin("GymVipPerfTracking") {
                 val traceKey = io.ktor.util.AttributeKey<com.gymvip.mobile.telemetry.NetworkTraceHandle>("GymVipNetworkTrace")
                 onRequest { request, _ ->
-                    val url = request.url.build().toString()
+                    // Capabilities and search parameters must never become telemetry identifiers.
+                    val target = request.url.build()
+                    val path = target.encodedPath
+                        .replace(Regex("(/public/company-requests/)[^/]+"), "$1{trackingCode}")
+                        .replace(Regex("(/orders/pickup/)[^/]+"), "$1{ticket}")
+                    val url = "${target.protocol.name}://${target.host}" +
+                        (if (target.port == target.protocol.defaultPort) "" else ":${target.port}") + path
                     val method = request.method.value
                     val trace = com.gymvip.mobile.telemetry.GlobalNetworkTracker.startTrace(url, method)
                     request.attributes.put(traceKey, trace)

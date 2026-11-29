@@ -5,6 +5,44 @@ import kotlinx.serialization.Serializable
 import kotlin.math.roundToInt
 
 @Serializable
+data class DirectoryMembershipPlanDto(
+    val id: String,
+    val planVersionId: String,
+    val name: String,
+    val pricePen: Double,
+    val durationDays: Int,
+    val benefits: String? = null,
+    val conditions: String? = null
+)
+
+@Serializable
+data class CreateMembershipIntentRequest(
+    val requestId: String,
+    val branchId: String,
+    val planId: String,
+    val planVersionId: String,
+    val termsAccepted: Boolean
+)
+
+@Serializable
+data class DirectoryMembershipIntentDto(
+    val id: String,
+    val status: String,
+    val paymentUrl: String? = null,
+    val expiresAt: String? = null,
+    val amountPen: Double,
+    val membershipActivated: Boolean = false
+)
+
+@Serializable
+data class CompanyRequestStatusDto(
+    val trackingCode: String,
+    val status: String,
+    val createdAtUtc: String? = null,
+    val updatedAtUtc: String? = null
+)
+
+@Serializable
 data class PublicGymShowcaseDto(
     val id: String,
     val code: String = "",

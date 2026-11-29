@@ -80,6 +80,7 @@ fun CatalogScreen(
     var sectionsExpanded by rememberSaveable { mutableStateOf(false) }
     val catalogState by catalogViewModel.uiState.collectAsState()
     val favoritesState by favoritesViewModel.uiState.collectAsState()
+    val selectedSubTab = catalogState.selectedSubTab.takeIf { canPurchase || it < 2 } ?: 0
     LaunchedEffect(catalogViewModel) { catalogViewModel.refresh() }
 
     Column(
@@ -89,7 +90,7 @@ fun CatalogScreen(
     ) {
         OfflineBanner(
             isOffline = catalogState.errorMessage != null,
-            pendingSyncCount = favoritesState.pendingCount
+            pendingSyncCount = if (canPurchase) favoritesState.pendingCount else 0
         )
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
@@ -97,7 +98,7 @@ fun CatalogScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             TextButton(onClick = { sectionsExpanded = !sectionsExpanded }, modifier = Modifier.weight(1f)) {
-                val currentSection = when (catalogState.selectedSubTab) {
+                val currentSection = when (selectedSubTab) {
                     1 -> "Promociones"
                     2 -> "Favoritos (" + favoritesState.favorites.size + ")"
                     else -> "Productos"
@@ -123,18 +124,18 @@ fun CatalogScreen(
 
         if (sectionsExpanded) {
             TabRow(
-                selectedTabIndex = catalogState.selectedSubTab,
+                selectedTabIndex = selectedSubTab,
                 containerColor = MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.accentForeground,
                 indicator = { tabPositions ->
                     TabRowDefaults.SecondaryIndicator(
-                        modifier = Modifier.tabIndicatorOffset(tabPositions[catalogState.selectedSubTab]),
+                        modifier = Modifier.tabIndicatorOffset(tabPositions[selectedSubTab]),
                         color = MaterialTheme.colorScheme.accentForeground
                     )
                 }
             ) {
                 Tab(
-                    selected = catalogState.selectedSubTab == 0,
+                    selected = selectedSubTab == 0,
                     onClick = {
                         catalogViewModel.setSubTab(0)
                         sectionsExpanded = false
@@ -143,7 +144,7 @@ fun CatalogScreen(
                     text = { Text("Productos", style = MaterialTheme.typography.titleSmall) }
                 )
                 Tab(
-                    selected = catalogState.selectedSubTab == 1,
+                    selected = selectedSubTab == 1,
                     onClick = {
                         catalogViewModel.setSubTab(1)
                         sectionsExpanded = false
@@ -151,8 +152,8 @@ fun CatalogScreen(
                     },
                     text = { Text("Promociones", style = MaterialTheme.typography.titleSmall) }
                 )
-                Tab(
-                    selected = catalogState.selectedSubTab == 2,
+                if (canPurchase) Tab(
+                    selected = selectedSubTab == 2,
                     onClick = { catalogViewModel.setSubTab(2); sectionsExpanded = false },
                     text = {
                         val count = favoritesState.favorites.size
@@ -169,7 +170,7 @@ fun CatalogScreen(
 
         }
 
-        when (catalogState.selectedSubTab) {
+        when (selectedSubTab) {
             0 -> CatalogTab(
                 state = catalogState,
                 promotionsOnlyTab = false,
@@ -178,7 +179,7 @@ fun CatalogScreen(
                 onRefresh = catalogViewModel::refresh,
                 loadThumbnail = catalogViewModel::getThumbnail,
                 receptionWhatsAppNumber = receptionWhatsAppNumber,
-                onAddToFavorites = { favoritesViewModel.openAddDialog(it) },
+                onAddToFavorites = if (canPurchase) ({ favoritesViewModel.openAddDialog(it) }) else null,
                 onAddToCart = if (canPurchase) onAddToCart else null
             )
             1 -> CatalogTab(
@@ -189,7 +190,7 @@ fun CatalogScreen(
                 onRefresh = catalogViewModel::refresh,
                 loadThumbnail = catalogViewModel::getThumbnail,
                 receptionWhatsAppNumber = receptionWhatsAppNumber,
-                onAddToFavorites = { favoritesViewModel.openAddDialog(it) },
+                onAddToFavorites = if (canPurchase) ({ favoritesViewModel.openAddDialog(it) }) else null,
                 onAddToCart = if (canPurchase) onAddToCart else null
             )
             2 -> FavoritesTab(
@@ -202,7 +203,7 @@ fun CatalogScreen(
     }
 
     // Diálogo para Agregar Favorito con Nota Personal
-    if (favoritesState.isAddingDialogForProduct != null) {
+    if (canPurchase && favoritesState.isAddingDialogForProduct != null) {
         val product = favoritesState.isAddingDialogForProduct
         AlertDialog(
             onDismissRequest = { favoritesViewModel.dismissDialog() },
@@ -260,7 +261,7 @@ fun CatalogScreen(
     }
 
     // Diálogo para Editar Nota Personal de Favorito Existente
-    if (favoritesState.activeDialogFavorite != null) {
+    if (canPurchase && favoritesState.activeDialogFavorite != null) {
         val fav = favoritesState.activeDialogFavorite
         AlertDialog(
             onDismissRequest = { favoritesViewModel.dismissDialog() },
@@ -321,7 +322,7 @@ private fun CatalogTab(
     onRefresh: () -> Unit,
     loadThumbnail: suspend (String) -> ByteArray,
     receptionWhatsAppNumber: String?,
-    onAddToFavorites: (Product) -> Unit,
+    onAddToFavorites: ((Product) -> Unit)?,
     onAddToCart: ((Product) -> Unit)?
 ) {
     val scrollCategories = rememberScrollState()

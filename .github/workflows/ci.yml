@@ -36,4 +36,4 @@ jobs:
       - name: Ejecutar Pruebas Unitarias y Compilación Debug
         run: |
           chmod +x ./gradlew
-          ./gradlew :composeApp:testDebugUnitTest :composeApp:assembleDebug --stacktrace
+          ./gradlew :composeApp:testDebugUnitTest :composeApp:desktopTest :composeApp:assembleDebug --stacktrace
