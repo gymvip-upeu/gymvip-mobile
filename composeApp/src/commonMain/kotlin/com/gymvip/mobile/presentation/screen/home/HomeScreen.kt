@@ -73,6 +73,8 @@ fun HomeScreen(
     isStaff: Boolean = false,
     userRoles: List<String> = emptyList(),
     preferredBranchName: String = "VIP Center Fit — Sede Central",
+    canBrowseCatalog: Boolean = com.gymvip.mobile.domain.model.AccountCapabilities(userRoles).canBrowseCatalog,
+    onCommercialChanges: (() -> Unit)? = null,
     onNavigateTab: (MainTab) -> Unit,
     onNavigateCheckInScanner: () -> Unit = {},
     onNavigateGymExplorer: () -> Unit = {},
@@ -90,7 +92,10 @@ fun HomeScreen(
         ) {
             Text("Panel de gestión", style = MaterialTheme.typography.headlineMedium)
             Text("Bienvenido al panel de administración y control operativo.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (userRoles.any { it == "ADMIN" || it == "RECEPCION" || it == "GERENTE" }) {
+            onCommercialChanges?.let { open ->
+                com.gymvip.mobile.features.saas.CommercialChangesNotice(wellness, accountId, open)
+            }
+            if (canBrowseCatalog) {
                 QuickActionCard(
                     icon = MainTab.CATALOG.navigationIcon,
                     title = "Catálogo y stock",

@@ -770,6 +770,10 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                                     isStaff = isStaff,
                                     userRoles = userRoles,
                                     preferredBranchName = preferencesState.preferredBranchName,
+                                    canBrowseCatalog = capabilities.canBrowseCatalog,
+                                    onCommercialChanges = if (capabilities.canReviewCommercialChanges) {
+                                        { currentDestination = NavDestination.CommercialChanges }
+                                    } else null,
                                     onNavigateTab = { tab ->
                                         currentTab = tab
                                         currentDestination = NavDestination.Main(tab)

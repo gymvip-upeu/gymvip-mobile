@@ -38,6 +38,32 @@ data class AcceptCommercialChangeRequest(val version: Int, val termsAccepted: Bo
 data class CommercialQuestionRequest(val message: String)
 
 @Composable
+fun CommercialChangesNotice(api: SaasExperienceApi, accountId: String, onOpen: () -> Unit) {
+    var pendingCount by remember(accountId) { mutableStateOf(0) }
+    var failed by remember(accountId) { mutableStateOf(false) }
+    LaunchedEffect(accountId) {
+        api.listCommercialChanges()
+            .onSuccess { pendingCount = it.count { change -> change.status == "PROPOSED" || change.status == "QUESTIONED" } }
+            .onFailure { failed = true }
+    }
+    if (pendingCount > 0 || failed) {
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    if (failed) "Condiciones de tu empresa" else "Reajuste comercial pendiente",
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    if (failed) "No se pudieron consultar los avisos comerciales. Abre tus condiciones para reintentar."
+                    else "Tienes " + pendingCount + " propuesta(s) para revisar. Puedes aceptar sus condiciones o enviar una consulta."
+                )
+                Button(onClick = onOpen) { Text("Revisar condiciones") }
+            }
+        }
+    }
+}
+
+@Composable
 fun CommercialChangesScreen(api: SaasExperienceApi, accountId: String, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var changes by remember(accountId) { mutableStateOf<List<CommercialChangeDto>>(emptyList()) }
