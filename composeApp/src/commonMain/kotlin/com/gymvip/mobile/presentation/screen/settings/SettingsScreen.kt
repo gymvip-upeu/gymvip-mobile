@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalUriHandler
 import com.gymvip.mobile.di.AppContainer
 import kotlinx.coroutines.launch
 
@@ -88,6 +89,8 @@ internal fun SettingsScreen(
     onLogout: () -> Unit,
     onCommercialChanges: (() -> Unit)? = null
 ) {
+    val links = LocalUriHandler.current
+    var supportError by remember { mutableStateOf<String?>(null) }
     SettingsPage(title = "Ajustes", onBack = onBack) {
         SettingsSection("Perfil y cuenta") {
             if (canEditProfile) {
@@ -104,6 +107,18 @@ internal fun SettingsScreen(
         val scope = rememberCoroutineScope()
         var resetHelpFeedback by remember { mutableStateOf<String?>(null) }
         SettingsSection("Ayuda y tutoriales") {
+            if (!canEditProfile) {
+                SettingsRow("Ayuda con el sistema", Icons.AutoMirrored.Outlined.HelpOutline) {
+                    runCatching { links.openUri("https://gymvip-frontend.vercel.app/soporte") }
+                        .onFailure { supportError = "No se pudo abrir el portal de soporte. Reintenta." }
+                }
+                Text(
+                    "Abre el portal para consultar o reportar problemas de la plataforma.",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+                supportError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
+            }
             SettingsRow("Restablecer guías y ayudas contextuales", Icons.AutoMirrored.Outlined.HelpOutline) {
                 scope.launch {
                     listOf(
