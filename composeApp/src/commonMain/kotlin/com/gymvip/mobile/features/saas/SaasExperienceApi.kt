@@ -29,6 +29,14 @@ class SaasExperienceApi(
             response.body()
         }
 
+    suspend fun trackCompanyRequest(trackingCode: String): Result<CompanyRequestStatusDto> {
+        val code = trackingCode.trim().uppercase()
+        if (!Regex("GYM-[A-Z0-9]{28}").matches(code)) {
+            return Result.failure(IllegalArgumentException("Revisa el código de seguimiento recibido."))
+        }
+        return execute { client.get("$baseUrl/api/v1/public/company-requests/$code") }
+    }
+
     suspend fun listPublicGymsShowcase(
         query: String? = null, district: String? = null, city: String? = null,
         minPricePen: String? = null, maxPricePen: String? = null, amenity: String? = null

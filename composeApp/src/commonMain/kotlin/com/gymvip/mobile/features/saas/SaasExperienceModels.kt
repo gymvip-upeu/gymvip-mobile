@@ -5,6 +5,14 @@ import kotlinx.serialization.Serializable
 import kotlin.math.roundToInt
 
 @Serializable
+data class CompanyRequestStatusDto(
+    val trackingCode: String,
+    val status: String,
+    val createdAtUtc: String? = null,
+    val updatedAtUtc: String? = null
+)
+
+@Serializable
 data class PublicGymShowcaseDto(
     val id: String,
     val code: String = "",

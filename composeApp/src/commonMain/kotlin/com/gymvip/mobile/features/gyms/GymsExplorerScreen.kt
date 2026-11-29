@@ -133,6 +133,8 @@ fun GymsExplorerScreen(
                     .onFailure { noticeMsg = "No se pudo abrir el formulario de afiliación." }
             }) { Text("Afiliar mi empresa") }
 
+            CompanyRequestTracking(saasApi)
+
             GuideHint(
                 title = "Gimnasio favorito vs membresía",
                 description = "Marcar una sede preferida personaliza tu Inicio y horarios, pero tu permiso de ingreso depende exclusivamente de tu membresía vigente."
