@@ -170,7 +170,12 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
         }
         val profileViewModel = if (authState.isAuthenticated && profileAccountId != null) {
             remember(profileAccountId) {
-                ProfileViewModel(memberRepository = AppContainer.memberRepository, accountId = profileAccountId)
+                ProfileViewModel(
+                    memberRepository = AppContainer.memberRepository,
+                    accountId = profileAccountId,
+                    isStaff = authState.authenticatedProfile?.roles?.contains("CLIENTE") != true,
+                    initialProfile = authState.authenticatedProfile
+                )
             }
         } else null
         DisposableEffect(profileViewModel) {

@@ -38,6 +38,7 @@ class CommercialChangesTest {
     @Test
     fun explicitPermissionsOverrideLegacyCatalogNavigationAndSupportStaysRestricted() {
         assertFalse(AccountCapabilities(listOf("ADMIN_EMPRESA"), emptyList()).canBrowseCatalog)
+        assertTrue(AccountCapabilities(listOf("CLIENTE"), emptyList()).canBrowseCatalog)
         assertTrue(AccountCapabilities(listOf("GERENTE_SEDE"), listOf("supplements.stock.read")).canBrowseCatalog)
         assertFalse(AccountCapabilities(listOf("SOPORTE_PLATAFORMA")).canBrowseCatalog)
         assertFalse(AccountCapabilities(listOf("CONTADOR")).canBrowseCatalog)
