@@ -15,3 +15,9 @@ El backend remoto devuelve 404 en membership-plan-requests, member-app/plan-requ
 La configuración de red no sustituye esos cambios de servidor. Este APK conserva las pantallas de la rama móvil; no representa una validación completa de las funciones que el servidor remoto aún no implementa. Firebase continúa desactivado igual que en la compilación local; los avisos consultados por la app no equivalen a notificaciones push de Firebase.
 
 Se verificó la firma v2/v3, la instalación del APK y el ingreso de administrador desde la app al servidor remoto. Tamaño aproximado: 43,9 MiB. La versión de prueba se ejecuta en el emulador API 37 mediante el modo de compatibilidad de páginas de 16 KB: Android informa bibliotecas x86_64 antiguas de escaneo/cámara/gráficos. La compatibilidad nativa de 16 KB requiere una actualización posterior de esas dependencias; no se certificó esta revisión para todos los modelos de teléfono.
+
+## Actualización 1.1.13 (versionCode 15)
+
+El APK de Descargas fue reemplazado por la versión 1.1.13, conservando la URL HTTPS y el identificador separado de demostración. CameraX pasó de 1.3.4 a 1.4.2. Se comprobaron las ocho bibliotecas ELF de arm64-v8a/x86_64 del paquete final: ningún segmento LOAD quedó por debajo de 16 KB. Se instalaron y abrieron la app y el escáner en el emulador, sin cierres por bibliotecas nativas. Se aprobaron las 169 pruebas móviles. No se ha probado todavía en el teléfono físico del usuario.
+
+Las dos cuentas de prueba se crearon también mediante la API del servidor público, asignadas a Central; ambos ingresos se comprobaron desde este APK. Se cargaron los cuatro planes de referencia, identificados como demostración académica, sin registrar ventas ni activar membresías. El soporte nuevo del backend se tramita mediante https://github.com/gymvip-upeu/gymvip-backend/pull/25. La disponibilidad remota de las rutas nuevas depende de desplegar esa integración; el APK no puede suplir rutas ausentes del servidor.
