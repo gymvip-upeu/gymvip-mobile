@@ -168,8 +168,8 @@ android {
         targetSdk = 34
         buildConfigField("boolean", "FIREBASE_ENABLED", firebaseEnabled.toString())
         buildConfigField("String", "RECEPTION_WHATSAPP", "\"$receptionNumber\"")
-        versionCode = 13
-        versionName = "1.1.11"
+        versionCode = 14
+        versionName = "1.1.12"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -266,10 +266,11 @@ sqldelight {
 compose.desktop {
     application {
         mainClass = "com.gymvip.mobile.MainKt"
+        jvmArgs += "-Dgymvip.app.version=1.1.12"
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "com.gymvip.mobile"
-            packageVersion = "1.1.0"
+            packageVersion = "1.1.12"
         }
     }
 }

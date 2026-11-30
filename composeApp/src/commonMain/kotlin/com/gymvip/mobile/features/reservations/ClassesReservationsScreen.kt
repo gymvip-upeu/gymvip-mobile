@@ -112,7 +112,13 @@ fun ClassesReservationsScreen(
                                 Text(item.branchName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Text("Horario: ${formatClassTime(item.startsAt)} (${item.durationMinutes} min)", style = MaterialTheme.typography.bodySmall)
-                            Text("Cupos disponibles: $available / ${item.capacity}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            if (canReserve) {
+                                Text("Cupos disponibles: $available / ${item.capacity}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            } else {
+                                Text("Estado: ${item.status?.lowercase()?.replace('_', ' ')?.replaceFirstChar { it.uppercase() } ?: "No informado"}",
+                                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Reservas: ${item.reservedCount} / ${item.capacity}", style = MaterialTheme.typography.labelMedium)
+                            }
                             Spacer(modifier = Modifier.height(6.dp))
                             if (canReserve && item.reservedByMe) {
                                 Text(

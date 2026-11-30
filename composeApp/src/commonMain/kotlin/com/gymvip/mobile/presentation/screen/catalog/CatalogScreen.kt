@@ -345,7 +345,11 @@ private fun CatalogTab(
         finishedOnly = finishedOnly
     )
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    LazyColumn(modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item(key = "filters") {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(value = query, onValueChange = { query = it },
             label = { Text("Buscar producto o marca") }, singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
@@ -420,25 +424,31 @@ private fun CatalogTab(
             }
         }
 
+        }
+        }
         if (state.errorMessage != null) {
+            item(key = "error") {
             Text(state.errorMessage, modifier = Modifier.padding(horizontal = 16.dp))
             OutlinedButton(onClick = onRefresh, modifier = Modifier.padding(horizontal = 16.dp)) {
                 Text("Reintentar")
             }
+            }
         } else if (state.isLoading && state.products.isEmpty()) {
+            item(key = "loading") {
             LoadingView("Cargando catálogo...")
+            }
         } else if (visibleProducts.isEmpty() && !badLimit) {
+            item(key = "empty") {
             EmptyView(
                 icon = Icons.Outlined.ShoppingBag,
                 title = if (promotionsOnlyTab || state.onlyPromotions || finishedOnly) "Sin promociones" else "Sin productos",
                 message = "No se encontraron elementos en esta categoría."
             )
+            }
         } else {
-            LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 visibleProducts.chunked(2).forEach { pair ->
                     item(key = pair.joinToString("-") { it.id }) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             pair.forEach { product ->
                                 CatalogShopCard(product, finishedOnly, { selectedId = product.id },
                                     onAddToFavorites, onAddToCart, { CatalogImage(product, loadThumbnail) },
@@ -448,7 +458,6 @@ private fun CatalogTab(
                         }
                     }
                 }
-            }
         }
     }
     state.products.firstOrNull { it.id == selectedId }?.let { product ->

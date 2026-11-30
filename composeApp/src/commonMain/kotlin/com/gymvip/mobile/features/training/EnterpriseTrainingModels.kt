@@ -126,7 +126,8 @@ data class GymClassDto(
     val capacity: Int = 20,
     val reservedCount: Int = 0,
     val reservedByMe: Boolean = false,
-    val myReservationStatus: String? = null
+    val myReservationStatus: String? = null,
+    val status: String? = null
 )
 
 @Serializable

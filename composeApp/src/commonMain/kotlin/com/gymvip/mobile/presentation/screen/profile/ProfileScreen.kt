@@ -276,7 +276,7 @@ fun ProfileScreen(
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        // Sección Colapsable: Detalles Técnicos y Soporte
+        if (com.gymvip.mobile.domain.model.AccountCapabilities(roles).canViewTechnicalDiagnostics) {
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
@@ -309,12 +309,12 @@ fun ProfileScreen(
                 AnimatedVisibility(visible = showTechnicalDetails) {
                     Column(modifier = Modifier.padding(top = 12.dp)) {
                         ProfileDataRow("Identificador de cuenta (UUID):", profile?.accountId?.takeIf { it.isNotBlank() } ?: "No disponible")
-                        ProfileDataRow("Versión de aplicación:", "GYM VIP Móvil v1.1.1 (Build 3)")
-                        ProfileDataRow("Entorno de servidor:", "Producción Oficial (Render Cloud HTTPS)")
+                        ProfileDataRow("Versión de aplicación:", com.gymvip.mobile.util.installedAppVersionLabel)
                         ProfileDataRow("Zona horaria oficial:", "America/Lima (UTC-5)")
                     }
                 }
             }
+        }
         }
 
         Spacer(modifier = Modifier.height(20.dp))

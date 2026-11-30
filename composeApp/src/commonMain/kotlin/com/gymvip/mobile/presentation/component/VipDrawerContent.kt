@@ -46,6 +46,8 @@ fun VipDrawerContent(
     isClient: Boolean,
     isStaff: Boolean,
     canBrowseCatalog: Boolean = true,
+    canViewClasses: Boolean = false,
+    canViewExerciseLibrary: Boolean = false,
     onCommercialChanges: (() -> Unit)? = null,
     currentDestination: NavDestination,
     currentTab: MainTab,
@@ -152,6 +154,15 @@ fun VipDrawerContent(
                 )
             }
 
+            if (isStaff && (canViewClasses || canViewExerciseLibrary)) {
+                DrawerSectionHeader("ENTRENAMIENTO DE SEDE")
+                DrawerNavItem(
+                    label = "Clases y ejercicios",
+                    icon = Icons.Outlined.FitnessCenter,
+                    selected = currentDestination is NavDestination.Main && currentTab == MainTab.TRAINING,
+                    onClick = { onSelectTab(MainTab.TRAINING); onCloseDrawer() }
+                )
+            }
             if (canBrowseCatalog && (!isStaff || isClient)) {
                 DrawerSectionHeader("TIENDA")
                 DrawerNavItem(
@@ -171,7 +182,7 @@ fun VipDrawerContent(
             } else if (canBrowseCatalog) {
                 DrawerSectionHeader("OPERACIÓN DE SEDE")
                 DrawerNavItem(
-                    label = "Catálogo y stock",
+                    label = "Consultar catálogo",
                     icon = Icons.Outlined.ShoppingBag,
                     selected = currentDestination is NavDestination.Main && currentTab == MainTab.CATALOG,
                     onClick = { onSelectTab(MainTab.CATALOG); onCloseDrawer() }
@@ -184,12 +195,6 @@ fun VipDrawerContent(
                 icon = Icons.Outlined.Notifications,
                 selected = currentDestination is NavDestination.Main && currentTab == MainTab.INBOX,
                 onClick = { onSelectTab(MainTab.INBOX); onCloseDrawer() }
-            )
-            DrawerNavItem(
-                label = "Preguntas frecuentes",
-                icon = Icons.AutoMirrored.Outlined.HelpOutline,
-                selected = currentDestination == NavDestination.Faq,
-                onClick = { onNavigate(NavDestination.Faq); onCloseDrawer() }
             )
 
             onCommercialChanges?.let { open ->
@@ -210,13 +215,7 @@ fun VipDrawerContent(
                 onClick = { onSelectTab(MainTab.PROFILE); onCloseDrawer() }
             )
             DrawerNavItem(
-                label = "Preferencias y guías",
-                icon = Icons.Outlined.Tune,
-                selected = currentDestination == NavDestination.Preferences,
-                onClick = { onNavigate(NavDestination.Preferences); onCloseDrawer() }
-            )
-            DrawerNavItem(
-                label = "Configuración y seguridad",
+                label = "Ajustes",
                 icon = Icons.Outlined.Settings,
                 selected = currentDestination == NavDestination.Settings,
                 onClick = { onNavigate(NavDestination.Settings); onCloseDrawer() }
