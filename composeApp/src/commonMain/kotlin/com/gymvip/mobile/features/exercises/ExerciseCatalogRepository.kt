@@ -36,6 +36,7 @@ class ExerciseCatalogRepository(
                     target = row.muscleGroup,
                     equipment = row.equipment,
                     muscleGroup = row.muscleGroup,
+                    attribution = row.warnings.orEmpty(),
                     steps = row.technique.lines().filter(String::isNotBlank),
                     imagePath = row.imageUrl.orEmpty(),
                     gifPath = row.videoUrl.orEmpty()

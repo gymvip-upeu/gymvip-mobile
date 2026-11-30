@@ -33,12 +33,15 @@ internal fun TrainingTemplatePicker(templates: List<TrainingTemplate>, exercises
         Text("Plantillas de referencia", style = MaterialTheme.typography.titleMedium)
         Text("El entrenador adapta la carga, la frecuencia y los ejercicios a cada persona. Las distribuciones de 5–6 días son opciones avanzadas para adultos.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         templates.forEach { template ->
-            Card(onClick = { chosen = template; dayIndex = 0 }, modifier = Modifier.fillMaxWidth()) {
+            val openTemplate = { chosen = template; dayIndex = 0 }
+            Card(onClick = openTemplate, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(template.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("${template.level} · ${template.frequency}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     Text(template.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Ver días y ejercicios", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    TextButton(onClick = openTemplate, contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp)) {
+                        Text("Ver días y ejercicios")
+                    }
                 }
             }
         }

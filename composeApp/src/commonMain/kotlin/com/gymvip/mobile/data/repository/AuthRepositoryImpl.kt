@@ -239,20 +239,32 @@ class AuthRepositoryImpl(
 
                 // Si NO es socio (ej. GERENTE, ADMIN o RECEPCION):
                 if (!accountRoles.contains("CLIENTE")) {
+                    val access = authApi.getCurrentUser().getOrElse { error ->
+                        secureTokenStore.clear()
+                        _authState.value = AuthState.Unauthenticated
+                        return@fold Result.failure(error)
+                    }
+                    val verifiedRoles = access.normalizedRoles()
+                    if (verifiedRoles.isEmpty() || "CLIENTE" in verifiedRoles) {
+                        secureTokenStore.clear()
+                        _authState.value = AuthState.Unauthenticated
+                        return@fold Result.failure(AppError.Forbidden("El acceso cambió. Inicia sesión nuevamente."))
+                    }
+                    secureTokenStore.saveAccountRoles(verifiedRoles)
                     val profile = MemberProfile(
                         accountId = accountId,
                         email = dto.email,
-                        firstName = accountRoles.accountRoleLabel(),
-                        lastName = "GYM VIP",
+                        firstName = access.firstName?.takeIf { it.isNotBlank() } ?: verifiedRoles.accountRoleLabel(),
+                        lastName = access.lastName.orEmpty(),
                         documentType = "DNI",
                         documentNumber = "",
-                        phone = null,
+                        phone = access.phone,
                         status = AccountStatus.ACTIVO,
                         lastSyncedAt = now,
-                        roles = accountRoles,
-                        permissions = dto.permissions,
-                        organizationId = dto.organizationId,
-                        branchId = dto.branchId
+                        roles = verifiedRoles,
+                        permissions = access.permissions,
+                        organizationId = access.organizationId,
+                        branchId = access.branchId
                     )
                     database.gymVipDatabaseQueries.insertOrReplaceProfile(
                         accountId = profile.accountId,

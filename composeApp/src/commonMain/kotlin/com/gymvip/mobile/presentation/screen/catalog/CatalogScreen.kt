@@ -19,6 +19,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material.icons.outlined.StarBorder
@@ -505,7 +507,14 @@ private fun CatalogTab(
         var contactFailed by remember(product.id) { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { selectedId = null },
-            title = { Text(product.name) },
+            title = {
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.Top,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Text(product.name,Modifier.weight(1f))
+                    androidx.compose.material3.Surface(shape=androidx.compose.foundation.shape.CircleShape,color=MaterialTheme.colorScheme.surfaceVariant) {
+                        IconButton(onClick={selectedId=null},modifier=Modifier.size(40.dp)) {Icon(Icons.Outlined.Close,"Cerrar detalle del producto")}
+                    }
+                }
+            },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     CatalogImage(product, loadThumbnail)
@@ -530,8 +539,7 @@ private fun CatalogTab(
                     if (contactFailed) Text("No se pudo abrir WhatsApp.")
                 }
             },
-            confirmButton = { OutlinedButton(onClick = { selectedId = null }) { Text("Cerrar") } },
-            dismissButton = {
+            confirmButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (onAddToCart != null && product.category == ProductCategory.SUPLEMENTO && product.availability == "DISPONIBLE" && !finishedOnly) {
                         Button(onClick = { onAddToCart(product); selectedId = null }) { Text("Añadir al carrito") }

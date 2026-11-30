@@ -27,13 +27,17 @@ class PublishedExerciseCatalogTest {
             val db = GymVipDatabase(driver)
             val training = EnterpriseTrainingRepository(EnterpriseTrainingApi(client), db, ConfigRepositoryImpl(db))
             val library = ExerciseCatalogRepository(db, training)
-            val exercise = library.loadCatalog("a").single()
+            val loaded = library.loadCatalog("a")
+            val exercise = loaded.single { it.id == "server-exercise-id" }
+            assertTrue(loaded.size > 1000, "El catálogo completo sigue disponible junto a los publicados")
             assertEquals("server-exercise-id", exercise.id)
             assertEquals(listOf("Instrucción del gimnasio"), exercise.steps)
             assertEquals("Precaución publicada", exercise.attribution)
             offline = true
-            assertEquals(listOf(exercise), library.loadCatalog("a"))
-            assertTrue(runCatching { library.loadCatalog("b") }.isFailure)
+            assertEquals(loaded, library.loadCatalog("a"))
+            val otherAccount = library.loadCatalog("b")
+            assertTrue(otherAccount.size > 1000)
+            assertFalse(otherAccount.any { it.id == exercise.id }, "La caché del servidor no se comparte entre cuentas")
         } finally { client.close(); driver.close() }
     }
 }

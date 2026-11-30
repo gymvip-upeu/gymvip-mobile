@@ -46,6 +46,7 @@ fun VipDrawerContent(
     preferredBranchName: String,
     isClient: Boolean,
     isStaff: Boolean,
+    staffTabs: List<MainTab> = emptyList(),
     canBrowseCatalog: Boolean = true,
     canViewClasses: Boolean = false,
     canViewExerciseLibrary: Boolean = false,
@@ -97,6 +98,14 @@ fun VipDrawerContent(
                 onClick = { onSelectTab(MainTab.HOME); onCloseDrawer() }
             )
 
+            if (staffTabs.isNotEmpty()) {
+                DrawerSectionHeader("MI SEDE")
+                staffTabs.forEach { tab ->
+                    DrawerNavItem(label=tab.title,icon=tab.navigationIcon,
+                        selected=currentDestination is NavDestination.Main && currentTab==tab,
+                        onClick={onSelectTab(tab);onCloseDrawer()})
+                }
+            }
             DrawerSectionHeader("GIMNASIOS")
             DrawerNavItem(
                 label = "Explorar gimnasios y sedes",

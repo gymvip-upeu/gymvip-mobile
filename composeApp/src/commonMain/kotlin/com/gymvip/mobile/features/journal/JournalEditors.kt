@@ -23,7 +23,8 @@ internal fun acceptJournalText(previous: String, candidate: String): String =
 internal fun JournalNoteEditor(label: String, value: String, onChange: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
-    OutlinedCard(onClick = { draft = value; open = true }, modifier = Modifier.fillMaxWidth()) {
+    fun editNote() { draft = value; open = true }
+    OutlinedCard(onClick = ::editNote, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(label, style = MaterialTheme.typography.titleSmall)
@@ -31,7 +32,9 @@ internal fun JournalNoteEditor(label: String, value: String, onChange: (String) 
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(if (value.isBlank()) "Hasta 100 palabras" else "${journalWordCount(value)} palabras · Ver o editar", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             }
-            Icon(Icons.Outlined.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            IconButton(onClick = ::editNote) {
+                Icon(Icons.Outlined.Edit, contentDescription = "Escribir o editar: $label", tint = MaterialTheme.colorScheme.primary)
+            }
         }
     }
     if (open) AlertDialog(

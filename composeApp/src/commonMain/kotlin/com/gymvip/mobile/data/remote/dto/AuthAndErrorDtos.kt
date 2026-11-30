@@ -1,3 +1,4 @@
+@file:OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 package com.gymvip.mobile.data.remote.dto
 
 import com.gymvip.mobile.domain.model.normalizedAccountRoles
@@ -24,7 +25,7 @@ data class LoginResponseDto(
     val roles: List<String> = emptyList(),
     val permissions: List<String>? = null,
     val organizationId: String? = null,
-    val branchId: String? = null,
+    @kotlinx.serialization.json.JsonNames("primaryBranchId") val branchId: String? = null,
     val expiresAt: String? = null,
     val mfaRequired: Boolean = false,
     val directoryOnly: Boolean = false,
@@ -95,6 +96,9 @@ data class ErrorResponseDto(
 
 @Serializable
 data class CurrentUserDto(
+    val firstName: String? = null,
+    val lastName: String? = null,
+    val phone: String? = null,
     val directoryOnly: Boolean = false,
     val firstAccessPasswordRequired: Boolean = false,
     val mfaEnrollmentRequired: Boolean = false,
@@ -102,7 +106,7 @@ data class CurrentUserDto(
     val roles: List<JsonElement> = emptyList(),
     val permissions: List<String>? = null,
     val organizationId: String? = null,
-    val branchId: String? = null
+    @kotlinx.serialization.json.JsonNames("primaryBranchId") val branchId: String? = null
 ) {
     fun normalizedRoles(): List<String> = roles.mapNotNull { role ->
         when (role) {

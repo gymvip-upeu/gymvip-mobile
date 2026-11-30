@@ -4,6 +4,12 @@ import com.gymvip.mobile.domain.model.AccountCapabilities
 
 fun AccountCapabilities.mainTabs(): List<MainTab> = if (isClient) {
     listOf(MainTab.HOME, MainTab.MEMBERSHIP, MainTab.TRAINING, MainTab.CATALOG, MainTab.PROFILE)
+} else if (isBranchOperator) buildList {
+    add(MainTab.HOME)
+    if (permits("members.read")) add(MainTab.STAFF_MEMBERS)
+    add(MainTab.STAFF_OPERATIONS)
+    if (canBrowseCatalog) add(MainTab.CATALOG)
+    if (canManageBranch) add(MainTab.STAFF_MANAGEMENT)
 } else buildList {
     add(MainTab.HOME)
     if (canViewClasses || canViewExerciseLibrary) add(MainTab.TRAINING)
@@ -18,7 +24,8 @@ enum class MainTab(val title: String) {
     TRAINING("Entreno"),
     CATALOG("Catálogo"),
     INBOX("Avisos"),
-    PROFILE("Perfil")
+    PROFILE("Perfil"),
+    STAFF_MEMBERS("Socios"), STAFF_OPERATIONS("Operación"), STAFF_MANAGEMENT("Gestión")
 }
 
 sealed class NavDestination {

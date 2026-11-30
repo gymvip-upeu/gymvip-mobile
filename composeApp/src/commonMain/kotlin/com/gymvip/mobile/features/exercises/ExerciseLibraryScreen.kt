@@ -311,7 +311,9 @@ private fun ExerciseGridCard(
                 Text(exercise.nameEs, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(exercise.target, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(exercise.equipment, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("Ver técnica", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                TextButton(onClick = onClick, contentPadding = PaddingValues(0.dp)) {
+                    Text("Ver técnica", style = MaterialTheme.typography.labelMedium)
+                }
             }
         }
     }

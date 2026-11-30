@@ -7,6 +7,9 @@ data class AccountCapabilities(val roles: List<String>, val permissions: List<St
     val canViewTechnicalDiagnostics = "SUPER_ADMIN" in normalized
     // Platform accounts need an explicit tenant selection, which mobile does not provide.
     private val hasOperationalScope = normalized.none { it in setOf("SUPER_ADMIN", "SOPORTE_PLATAFORMA") }
+    val isBranchOperator = !isClient && hasOperationalScope && normalized.any { it in setOf("RECEPCION", "GERENTE_SEDE", "ADMIN", "ADMIN_EMPRESA", "GERENTE_GENERAL", "GERENTE") }
+    fun permits(permission: String) = isBranchOperator && permissions?.contains(permission) == true
+    val canManageBranch = permits("employees.read") || permits("reports.read") || permits("supplements.stock.adjust")
     val canViewExerciseLibrary = isClient || (hasOperationalScope && permissions?.contains("training.routines.read") == true)
     val canViewClasses = isClient || (hasOperationalScope && permissions?.any {
         it in setOf("training.classes.reserve", "training.classes.roster", "training.classes.manage")

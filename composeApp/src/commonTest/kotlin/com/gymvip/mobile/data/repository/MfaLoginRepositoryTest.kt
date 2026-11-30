@@ -81,6 +81,11 @@ class MfaLoginRepositoryTest {
                     status = HttpStatusCode.OK,
                     headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
                 )
+                req.url.encodedPath.endsWith("/api/v1/auth/me") -> respond(
+                    """{"email":"admin@vipcenterfit.pe","roles":["ADMIN"],"permissions":["members.read"],"primaryBranchId":"branch-1"}""",
+                    HttpStatusCode.OK,
+                    headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+                )
                 else -> respond("{}", HttpStatusCode.NotFound, headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
             }
         }

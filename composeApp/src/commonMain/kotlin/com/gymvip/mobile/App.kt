@@ -241,6 +241,12 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                 AppContainer.configRepository.setActiveAccount(accountId)
                 currentTab = MainTab.HOME
 
+                // Los consentimientos de member-app corresponden exclusivamente al socio.
+                // El personal usa su identidad laboral y permisos devueltos por auth/me.
+                if (authState.authenticatedProfile?.roles?.contains("CLIENTE") != true) {
+                    currentDestination = NavDestination.Main(MainTab.HOME)
+                    return@LaunchedEffect
+                }
                 val consent = AppContainer.legalConsentRepository.fetchConsent(accountId).getOrNull()
                 val hasRequiredConsent = consent?.let {
                     it.termsAccepted && it.privacyAcknowledged &&
@@ -656,7 +662,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                     if (tab == MainTab.PROFILE) {
                         showProfileSheet = true
                         com.gymvip.mobile.telemetry.VipAnalyticsTracker.logScreenView(tab.name)
-                    } else if (tab in visibleTabs) {
+                    } else if (tab in visibleTabs || tab == MainTab.INBOX || tab == MainTab.TRAINING && (capabilities.canViewClasses || capabilities.canViewExerciseLibrary)) {
                         currentTab = tab
                         currentDestination = NavDestination.Main(tab)
                         com.gymvip.mobile.telemetry.VipAnalyticsTracker.logScreenView(tab.name)
@@ -731,6 +737,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                             preferredBranchName = preferencesState.preferredBranchName,
                             isClient = isClient,
                             isStaff = isStaff,
+                            staffTabs = visibleTabs.filter { it in listOf(MainTab.STAFF_MEMBERS,MainTab.STAFF_OPERATIONS,MainTab.STAFF_MANAGEMENT) },
                             canBrowseCatalog = capabilities.canBrowseCatalog,
                             canViewClasses = capabilities.canViewClasses,
                             canViewExerciseLibrary = capabilities.canViewExerciseLibrary,
@@ -771,6 +778,9 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                                     MainTab.CATALOG -> if (isClient) "Catálogo" else "Consulta de catálogo"
                                     MainTab.INBOX -> "Avisos"
                                     MainTab.PROFILE -> "Mi Perfil"
+                                    MainTab.STAFF_MEMBERS -> "Socios de la sede"
+                                    MainTab.STAFF_OPERATIONS -> "Operación de sede"
+                                    MainTab.STAFF_MANAGEMENT -> "Gestión de sede"
                                 },
                                 onOpenDrawer = { coroutineScope.launch { drawerState.open() } },
                                 onOpenInbox = {
@@ -808,7 +818,18 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                                 .padding(innerPadding)
                         ) {
                             when (currentTab) {
-                                MainTab.HOME -> HomeScreen(
+                                MainTab.STAFF_MEMBERS -> if (capabilities.permits("members.read")) androidx.compose.runtime.key(accountId) {
+                                    com.gymvip.mobile.features.staff.StaffMembersScreen(AppContainer.staffApi, capabilities)
+                                }
+                                MainTab.STAFF_OPERATIONS -> if (capabilities.isBranchOperator) androidx.compose.runtime.key(accountId) {
+                                    com.gymvip.mobile.features.staff.StaffOperationsScreen(AppContainer.staffApi, capabilities)
+                                }
+                                MainTab.STAFF_MANAGEMENT -> if (capabilities.canManageBranch) androidx.compose.runtime.key(accountId) {
+                                    com.gymvip.mobile.features.staff.StaffManagementScreen(AppContainer.staffApi, capabilities, authState.authenticatedProfile?.branchId.orEmpty())
+                                }
+                                MainTab.HOME -> if (capabilities.isBranchOperator) androidx.compose.runtime.key(accountId) {
+                                    com.gymvip.mobile.features.staff.StaffHomeScreen(AppContainer.staffApi, capabilities, userRoles, selectTab)
+                                } else HomeScreen(
                                     viewModel = homeViewModel,
                                     accountId = accountId,
                                     training = AppContainer.enterpriseTrainingRepository,

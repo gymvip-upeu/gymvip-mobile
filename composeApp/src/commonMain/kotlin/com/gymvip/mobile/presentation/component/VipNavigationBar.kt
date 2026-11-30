@@ -7,6 +7,9 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.ShoppingBag
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Assignment
+import androidx.compose.material.icons.outlined.Business
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -28,6 +31,9 @@ internal val MainTab.navigationIcon: ImageVector
         MainTab.CATALOG -> Icons.Outlined.ShoppingBag
         MainTab.INBOX -> Icons.Outlined.Notifications
         MainTab.PROFILE -> Icons.Outlined.PersonOutline
+        MainTab.STAFF_MEMBERS -> Icons.Outlined.Groups
+        MainTab.STAFF_OPERATIONS -> Icons.Outlined.Assignment
+        MainTab.STAFF_MANAGEMENT -> Icons.Outlined.Business
     }
 
 @Composable
