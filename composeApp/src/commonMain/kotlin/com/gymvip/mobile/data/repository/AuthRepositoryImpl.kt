@@ -74,26 +74,26 @@ class AuthRepositoryImpl(
                     return false
                 }
                 val now = Clock.System.now().toString()
-                val profile = localProfile?.toDomain()?.copy(
+                val profile = MemberProfile(
                     accountId = accountId,
-                    roles = accountRoles,
-                    permissions = serverProfile?.permissions,
-                    organizationId = serverProfile?.organizationId,
-                    branchId = serverProfile?.branchId
-                ) ?: MemberProfile(
-                    accountId = accountId,
-                    email = secureTokenStore.getRememberedIdentifier().orEmpty().ifBlank { "admin@gymvip.local" },
-                    firstName = accountRoles.accountRoleLabel(),
-                    lastName = "GYM VIP",
+                    email = serverProfile.email,
+                    firstName = serverProfile.firstName?.takeIf { it.isNotBlank() }
+                        ?: localProfile?.firstName ?: accountRoles.accountRoleLabel(),
+                    lastName = serverProfile.lastName ?: localProfile?.lastName.orEmpty(),
                     documentType = "DNI",
                     documentNumber = "",
-                    phone = null,
+                    phone = serverProfile.phone,
                     status = AccountStatus.ACTIVO,
                     lastSyncedAt = now,
                     roles = accountRoles,
                     permissions = serverProfile?.permissions,
                     organizationId = serverProfile?.organizationId,
                     branchId = serverProfile?.branchId
+                )
+                database.gymVipDatabaseQueries.insertOrReplaceProfile(
+                    profile.accountId, profile.email, profile.firstName, profile.lastName,
+                    profile.documentType, profile.documentNumber, profile.phone,
+                    profile.status.name, profile.lastSyncedAt
                 )
                 _authState.value = AuthState.Authenticated(profile, isCachedOffline = false)
                 return true

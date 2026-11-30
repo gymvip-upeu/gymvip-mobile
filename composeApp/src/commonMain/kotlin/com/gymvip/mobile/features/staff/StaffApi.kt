@@ -49,5 +49,5 @@ class StaffApi(private val client: HttpClient) {
 
 internal fun staffError(error: Exception): String {
     if(error is CancellationException) throw error
-    return error.message?.takeIf { it.isNotBlank() }?.take(350) ?: "No se pudo completar la operación. Intenta nuevamente."
+    return GymVipHttpClient.mapThrowableToAppError(error).message.take(350)
 }

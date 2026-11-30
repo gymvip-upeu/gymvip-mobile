@@ -9,6 +9,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gymvip.mobile.domain.model.AccountCapabilities
 import com.gymvip.mobile.domain.model.accountRoleLabel
+import com.gymvip.mobile.domain.model.isValidPersonName
+import com.gymvip.mobile.domain.model.isValidContactPhone
+import com.gymvip.mobile.domain.model.sanitizePersonName
+import com.gymvip.mobile.domain.model.sanitizeContactPhone
 import kotlinx.serialization.json.*
 import kotlinx.datetime.*
 import kotlin.random.Random
@@ -43,16 +47,18 @@ private fun StaffTeam(api:StaffApi,capabilities:AccountCapabilities) {
         if(state.data.rows().isEmpty())StaffEmpty(state,"No hay colaboradores asignados.")
     }
     if(form) AlertDialog(onDismissRequest={if(!state.busy)form=false},title={Text(if(selected==null)"Nuevo colaborador" else "Editar colaborador")},text={
-        Column(Modifier.heightIn(max=440.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
-            StaffField("Nombres",first,{first=it},max=120);StaffField("Apellidos",last,{last=it},max=120)
-            StaffField("Correo",email,{email=it});StaffField("Celular (opcional)",phone,{phone=it.filter{ch->ch.isDigit()||ch=='+'}},max=16)
+        Column(Modifier.heightIn(max=440.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+            state.error?.let{Text(it,color=MaterialTheme.colorScheme.error)}
+            Column(Modifier.weight(1f,fill=false).verticalScroll(androidx.compose.foundation.rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
+            StaffField("Nombres",first,{first=sanitizePersonName(it)},max=100);StaffField("Apellidos",last,{last=sanitizePersonName(it)},max=100)
+            StaffField("Correo",email,{email=it});StaffField("Celular (opcional)",phone,{phone=sanitizeContactPhone(it)},max=20)
             StaffChoice("Función",roles.map{it.field("code") to it.field("displayName")},role,{role=it})
             if(selected==null)OutlinedTextField(password,{password=it.take(72)},label={Text("Contraseña inicial (mínimo 12 caracteres)")},visualTransformation=androidx.compose.ui.text.input.PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth())
             Text("La cuenta se asigna a tu sede. Solo aparecen funciones que puedes delegar.",style=MaterialTheme.typography.bodySmall)
-            state.error?.let{Text(it,color=MaterialTheme.colorScheme.error)}
+            }
         }
     },confirmButton={TextButton(enabled=!state.busy,onClick={
-        if(first.isBlank()||last.isBlank()||!email.matches(Regex("[^@ ]+@[^@ ]+[.][^@ ]+"))||selected==null && (password.length<12 || !password.any(Char::isUpperCase)|| !password.any(Char::isLowerCase)|| !password.any(Char::isDigit))) {state.error="Revisa nombres, correo y contraseña (12 caracteres, mayúsculas, minúsculas y números).";return@TextButton}
+        if(!isValidPersonName(first)||!isValidPersonName(last)||!isValidContactPhone(phone)||roles.none{it.field("code")==role}||!email.matches(Regex("[^@ ]+@[^@ ]+[.][^@ ]+"))||selected==null && (password.length<12 || !password.any(Char::isUpperCase)|| !password.any(Char::isLowerCase)|| !password.any(Char::isDigit))) {state.error="Revisa nombres, celular, función, correo y contraseña (12 caracteres, mayúsculas, minúsculas y números).";return@TextButton}
         staffMutation(state,scope,"Cuenta de personal guardada"){
             if(selected==null)api.post("accounts",payload("firstName" to first.trim(),"lastName" to last.trim(),"email" to email.trim(),"phone" to phone,"role" to role,"password" to password))
             else {
@@ -75,7 +81,8 @@ private fun StaffInventory(api:StaffApi,capabilities:AccountCapabilities,branchI
             Text(item.field("name"),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
             Text(item.field("brand")+" · "+item.field("presentation"),style=MaterialTheme.typography.bodySmall)
             Text("Stock: ${item.field("currentStock")} unidades · Mínimo: ${item.field("minStock")}",color=MaterialTheme.colorScheme.primary)
-            if(item.field("isLowStock")=="true")Text("Reposición necesaria",color=MaterialTheme.colorScheme.error)
+            if(item.field("isOutOfStock")=="true")Text("Sin existencias",color=MaterialTheme.colorScheme.error)
+            else if(item.field("isLowStock")=="true")Text("Reposición necesaria",color=MaterialTheme.colorScheme.error)
             if(capabilities.permits("supplements.stock.adjust"))OutlinedButton(onClick={selected=item;quantity="";reason="";movement="ENTRADA";requestId=randomRequestId()}){Text("Registrar movimiento")}
         } }
         if(state.data.rows().isEmpty())StaffEmpty(state,"No hay suplementos atribuidos a esta sede.")

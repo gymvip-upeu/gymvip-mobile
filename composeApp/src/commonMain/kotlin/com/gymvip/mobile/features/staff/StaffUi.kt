@@ -20,7 +20,7 @@ import com.gymvip.mobile.presentation.navigation.MainTab
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.*
 
-internal class StaffState {
+internal class StaffState(val canReload: Boolean = true) {
     var data by mutableStateOf<JsonElement>(JsonNull)
     var loading by mutableStateOf(true)
     var busy by mutableStateOf(false)
@@ -40,16 +40,16 @@ internal fun staffState(key: Any?, load: suspend () -> JsonElement): StaffState 
 }
 @Composable
 internal fun StaffPage(title: String, subtitle: String, state: StaffState, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
                 Text(subtitle,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            IconButton(onClick={state.revision++},enabled=!state.loading && !state.busy) { Icon(Icons.Outlined.Refresh,"Actualizar") }
+            if(state.canReload)IconButton(onClick={state.revision++},enabled=!state.loading && !state.busy) { Icon(Icons.Outlined.Refresh,"Actualizar") }
         }
         state.success?.let { Surface(color=MaterialTheme.colorScheme.secondaryContainer,shape=MaterialTheme.shapes.medium) { Text(it,Modifier.fillMaxWidth().padding(14.dp)) } }
-        state.error?.let { Text(it,color=MaterialTheme.colorScheme.error); TextButton(onClick={state.revision++}) { Text("Reintentar") } }
+        state.error?.let { Text(it,color=MaterialTheme.colorScheme.error); if(state.canReload)TextButton(onClick={state.revision++}) { Text("Reintentar") } }
         if(state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         content()
         Spacer(Modifier.height(16.dp))
@@ -65,7 +65,7 @@ internal fun StaffPanel(content: @Composable ColumnScope.() -> Unit) {
 internal fun StaffField(label: String,value: String,onChange: (String)->Unit,numeric: Boolean=false,max: Int=150) {
     OutlinedTextField(value,{onChange((if(numeric) it.filter(Char::isDigit) else it).take(max))},
         label={Text(label)},modifier=Modifier.fillMaxWidth(),singleLine=true,
-        keyboardOptions=KeyboardOptions(keyboardType=if(numeric) KeyboardType.Number else KeyboardType.Text))
+        keyboardOptions=KeyboardOptions(keyboardType=if(numeric) KeyboardType.Number else if(label.contains("correo",ignoreCase=true)) KeyboardType.Email else KeyboardType.Text,autoCorrectEnabled=false))
 }
 @Composable
 internal fun StaffChoice(label: String, options: List<Pair<String,String>>,value: String,onChange:(String)->Unit) {
@@ -92,7 +92,7 @@ internal fun staffMutation(state: StaffState, scope: kotlinx.coroutines.Coroutin
     if(state.busy) return
     state.busy=true;state.error=null;state.success=null
     scope.launch {
-        try { action(); state.success=message;state.revision++ }
+        try { action(); state.success=state.success ?: message;state.revision++ }
         catch(e:Exception){state.error=staffError(e)} finally {state.busy=false}
     }
 }

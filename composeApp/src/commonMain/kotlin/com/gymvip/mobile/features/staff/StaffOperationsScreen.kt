@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import com.gymvip.mobile.domain.model.AccountCapabilities
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.*
+import io.ktor.http.encodeURLParameter
 
 @Composable
 fun StaffOperationsScreen(api:StaffApi,capabilities:AccountCapabilities) {
@@ -45,6 +46,10 @@ private fun StaffAttendance(api:StaffApi) {
     var terminal by remember { mutableStateOf("") }
     var qr by remember { mutableStateOf<JsonElement?>(null) }
     var feed by remember { mutableStateOf<List<JsonElement>>(emptyList()) }
+    LaunchedEffect(state.revision) {
+        try { feed=api.get("attendance/feed?limit=15").rows() }
+        catch(e:Exception) {state.error=staffError(e)}
+    }
     LaunchedEffect(terminal,state.revision) {
         qr=null
         while(terminal.isNotBlank()) {
@@ -92,7 +97,7 @@ private fun StaffPlanRequests(api:StaffApi) {
             Text(request.field("planName")+" · S/ "+request.field("pricePen"))
             Text(request.field("status"),color=MaterialTheme.colorScheme.primary)
             Text(request.field("memberCode"),style=MaterialTheme.typography.bodySmall)
-            if(request.field("status")=="PENDIENTE") OutlinedButton(onClick={selected=request;note=""}) {Text("Registrar atención")}
+            if(request.field("status")=="PENDIENTE") OutlinedButton(onClick={selected=request;note="";result="ATENDIDA"}) {Text("Registrar atención")}
             else request.field("reviewNote").takeIf{it.isNotBlank()}?.let{Text(it)}
         } }
         if(state.data.rows().isEmpty()) StaffEmpty(state,"No hay solicitudes de planes en tu sede.")
@@ -113,14 +118,16 @@ private fun StaffOrders(api:StaffApi,capabilities:AccountCapabilities) {
     var action by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
-    var token by remember { mutableStateOf("") }
-    var ticket by remember { mutableStateOf<JsonElement?>(null) }
+    val pickup=remember { PickupTicketSelection() }
     StaffPage("Pedidos de suplementos","Verificación, preparación y entrega en sede",state) {
         StaffPanel {
             Text("Entrega con ticket",style=MaterialTheme.typography.titleMedium)
-            StaffField("Código del ticket de retiro",token,{token=it},max=300)
-            OutlinedButton(enabled=token.isNotBlank() && !state.busy,onClick={staffMutation(state,scope,"Ticket consultado") {ticket=api.get("admin/orders/pickup/${token.trim()}")}}){Text("Verificar ticket")}
-            ticket?.let { t ->
+            StaffField("Código del ticket de retiro",pickup.code,pickup::editCode,max=300)
+            OutlinedButton(enabled=pickup.code.isNotBlank() && !state.busy,onClick={
+                val code=pickup.code.trim()
+                staffMutation(state,scope,"Ticket consultado") {pickup.acceptTicket(code,api.get("admin/orders/pickup/${code.encodeURLParameter()}"))}
+            }){Text("Verificar ticket")}
+            pickup.ticket?.let { t ->
                 Text(t.field("clientName"),fontWeight=FontWeight.Bold);Text(t.field("orderNumber"));Text(t.field("fulfillmentStatus"))
                 if(t.field("isConsumed")!="true" && t.field("fulfillmentStatus")=="LISTO")Button(onClick={selected=t;action="deliver";note=""},enabled=!state.busy){Text("Confirmar entrega al titular")}
             }
@@ -148,9 +155,9 @@ private fun StaffOrders(api:StaffApi,capabilities:AccountCapabilities) {
         }},confirmButton={TextButton(enabled=!state.busy && (action!="reject-payment" || note.isNotBlank()),onClick={
             if(action=="approve-payment" && (amount.replace(',','.').toDoubleOrNull()?:0.0)<=0){state.error="Ingresa un importe válido.";return@TextButton}
             staffMutation(state,scope,"Pedido actualizado"){
-                val path=if(action=="deliver")"admin/orders/pickup/${token.trim()}/deliver" else "admin/orders/${selected!!.field("id")}/$action"
+                val path=if(action=="deliver")"admin/orders/pickup/${selected!!.field("pickupToken").encodeURLParameter()}/deliver" else "admin/orders/${selected!!.field("id")}/$action"
                 val body=when(action){"approve-payment"->payload("verifiedAmountPen" to amount.replace(',','.'),"notes" to note);"reject-payment"->payload("reason" to note);"deliver"->payload("verificationNotes" to note);else->JsonObject(emptyMap())}
-                api.post(path,body);selected=null;ticket=null
+                api.post(path,body);selected=null;pickup.editCode("")
             }
         }){Text("Confirmar")}},dismissButton={TextButton(enabled=!state.busy,onClick={selected=null}){Text("Cancelar")}})
 }

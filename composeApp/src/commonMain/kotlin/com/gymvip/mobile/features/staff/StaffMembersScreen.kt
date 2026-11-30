@@ -9,6 +9,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gymvip.mobile.domain.model.AccountCapabilities
+import com.gymvip.mobile.domain.model.isValidPersonName
+import com.gymvip.mobile.domain.model.isValidContactPhone
+import com.gymvip.mobile.domain.model.sanitizePersonName
+import com.gymvip.mobile.domain.model.sanitizeContactPhone
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.*
 import kotlinx.datetime.LocalDate
@@ -57,8 +61,9 @@ fun StaffMembersScreen(api: StaffApi, capabilities: AccountCapabilities) {
 @Composable
 private fun StaffMemberForm(api: StaffApi, initial: JsonElement?,onDone:()->Unit,onCancel:()->Unit) {
     val scope=rememberCoroutineScope()
-    val state=remember { StaffState().apply{loading=false} }
-    val document=(initial as? JsonObject)?.get("documents")?.rows()?.firstOrNull()
+    val state=remember { StaffState(canReload=false).apply{loading=false} }
+    val documents=(initial as? JsonObject)?.get("documents")?.rows().orEmpty()
+    val document=documents.firstOrNull { it.field("isPrimary")=="true" } ?: documents.firstOrNull()
     var first by remember { mutableStateOf(initial?.field("firstName").orEmpty()) }
     var last by remember { mutableStateOf(initial?.field("lastName").orEmpty()) }
     var birth by remember { mutableStateOf("") }
@@ -67,19 +72,19 @@ private fun StaffMemberForm(api: StaffApi, initial: JsonElement?,onDone:()->Unit
     var email by remember { mutableStateOf(initial?.field("email").orEmpty()) }
     var phone by remember { mutableStateOf(initial?.field("phone").orEmpty()) }
     StaffPage(if(initial==null) "Registrar socio" else "Actualizar ficha","Completa los datos del titular",state) {
-        StaffField("Nombres",first,{first=it},max=100)
-        StaffField("Apellidos",last,{last=it},max=100)
+        StaffField("Nombres",first,{first=sanitizePersonName(it)},max=100)
+        StaffField("Apellidos",last,{last=sanitizePersonName(it)},max=100)
         if(initial==null) StaffField("Nacimiento (AAAA-MM-DD)",birth,{birth=it},max=10)
         StaffChoice("Documento",listOf("DNI" to "DNI","CARNET_EXTRANJERIA" to "Carné de extranjería","PASAPORTE" to "Pasaporte"),docType,{docType=it;doc=""})
         StaffField("Número de documento",doc,{doc=it},numeric=docType=="DNI",max=if(docType=="DNI")8 else 30)
         StaffField("Correo electrónico (opcional)",email,{email=it},max=150)
-        StaffField("Celular (opcional)",phone,{phone=it.filter { ch -> ch.isDigit() || ch=='+' }},max=16)
+        StaffField("Celular (opcional)",phone,{phone=sanitizeContactPhone(it)},max=20)
         Button(enabled=!state.busy,onClick={
-            val nameValid=first.isNotBlank() && last.isNotBlank() && (first+last).all { it.isLetter() || it.isWhitespace() || it=='\'' || it=='-' }
+            val nameValid=isValidPersonName(first) && isValidPersonName(last)
             val birthValid=initial!=null || runCatching{LocalDate.parse(birth)}.isSuccess
             val docValid=if(docType=="DNI")doc.matches(Regex("[0-9]{8}")) else doc.matches(Regex("[A-Za-z0-9-]{4,30}"))
             val emailValid=email.isBlank() || email.matches(Regex("[^@ ]+@[^@ ]+[.][^@ ]+"))
-            if(!nameValid || !birthValid || !docValid || !emailValid) {state.error="Revisa nombres, documento, fecha y correo. El DNI debe tener 8 números.";return@Button}
+            if(!nameValid || !birthValid || !docValid || !emailValid || !isValidContactPhone(phone)) {state.error="Revisa nombres, documento, fecha, correo y celular. El DNI debe tener 8 números.";return@Button}
             staffMutation(state,scope,"Ficha guardada") {
                 val body=buildJsonObject {
                     put("firstName",first.trim());put("lastName",last.trim());put("countryCode",document?.field("countryCode")?.ifBlank{"PE"} ?: "PE")
@@ -121,7 +126,8 @@ private fun StaffMemberDetail(api:StaffApi,id:String,capabilities:AccountCapabil
 private fun StaffMembershipHistory(api:StaffApi,id:String) {
     val state=staffState(id){api.get("memberships/clients/$id/history")}
     Text("Historial de membresías",style=MaterialTheme.typography.titleMedium)
-    state.error?.let {Text(it,color=MaterialTheme.colorScheme.error)}
+    if(state.loading)LinearProgressIndicator(Modifier.fillMaxWidth())
+    state.error?.let {Text(it,color=MaterialTheme.colorScheme.error);TextButton(onClick={state.revision++}){Text("Reintentar historial")}}
     state.data.rows().forEach { sale -> StaffPanel {
         Text(sale.field("planName").ifBlank{"Membresía registrada"},fontWeight=FontWeight.Bold)
         Text("S/ ${sale.field("amountPen").ifBlank{sale.field("paidAmountPen")}} · ${sale.field("paymentMethod")}")

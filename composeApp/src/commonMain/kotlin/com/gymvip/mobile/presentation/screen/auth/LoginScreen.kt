@@ -126,7 +126,7 @@ fun LoginScreen(
                     onValueChange = { mfaCode = it },
                     label = { Text("Código TOTP o recuperación") },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
                     modifier = Modifier.fillMaxWidth(),
                     colors = vipOutlinedTextFieldColors()
                 )
@@ -171,7 +171,7 @@ fun LoginScreen(
                 onValueChange = { email = it },
                 label = { Text("Correo, DNI o código de socio") },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false),
                 modifier = Modifier.fillMaxWidth(),
                 colors = vipOutlinedTextFieldColors()
             )
@@ -183,7 +183,7 @@ fun LoginScreen(
                 label = { Text("Contraseña") },
                 singleLine = true,
                 visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
                 trailingIcon = {
                     IconButton(onClick = { showPassword = !showPassword }) {
                         Icon(
