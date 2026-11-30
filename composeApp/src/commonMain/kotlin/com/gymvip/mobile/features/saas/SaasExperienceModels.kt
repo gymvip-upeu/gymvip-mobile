@@ -5,6 +5,68 @@ import kotlinx.serialization.Serializable
 import kotlin.math.roundToInt
 
 @Serializable
+data class DirectoryMembershipPlanDto(
+    val id: String,
+    val planVersionId: String,
+    val name: String,
+    val pricePen: Double,
+    val durationDays: Int,
+    val benefits: String? = null,
+    val conditions: String? = null
+)
+
+@Serializable
+data class CreateMembershipIntentRequest(
+    val requestId: String,
+    val branchId: String,
+    val planId: String,
+    val planVersionId: String,
+    val termsAccepted: Boolean
+)
+
+@Serializable
+data class DirectoryMembershipIntentDto(
+    val id: String,
+    val status: String,
+    val paymentUrl: String? = null,
+    val expiresAt: String? = null,
+    val amountPen: Double,
+    val membershipActivated: Boolean = false
+)
+
+@Serializable
+data class CompanyRequestStatusDto(
+    val trackingCode: String,
+    val status: String,
+    val createdAtUtc: String? = null,
+    val updatedAtUtc: String? = null
+)
+
+@Serializable
+data class CompanyAffiliationRequest(
+    val businessName: String,
+    val ruc: String,
+    val city: String,
+    val district: String,
+    val contactName: String,
+    val contactEmail: String,
+    val contactPhone: String,
+    val legalAccepted: Boolean,
+    val legalVersion: String,
+    val commercialName: String? = null,
+    val address: String? = null,
+    val branchesCount: Int = 1,
+    val estimatedMembers: Int = 100,
+    val requestedPlanCode: String? = null,
+    val message: String? = null
+) {
+    override fun toString() = "CompanyAffiliationRequest(datos omitidos)"
+}
+
+@Serializable
+data class PublicLegalDocument(val documentCode: String, val version: String, val title: String = "", val contentMarkdown: String = "")
+
+@Serializable
 data class PublicGymShowcaseDto(
     val id: String,
     val code: String = "",
@@ -15,6 +77,11 @@ data class PublicGymShowcaseDto(
     val headline: String? = null,
     val tagline: String? = null,
     val aboutText: String? = null,
+    val amenitiesJson: String? = null,
+    val servicesJson: String? = null,
+    val scheduleJson: String? = null,
+    val locationReference: String? = null,
+    val galleryUrlsJson: String? = null,
     val contactWhatsapp: String? = null,
     val instagramHandle: String? = null,
     val minPricePen: Double? = null,

@@ -72,6 +72,8 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import com.gymvip.mobile.features.training.EnterpriseTrainingRepository
 import com.gymvip.mobile.features.training.WorkoutRoutineDto
+import com.gymvip.mobile.features.training.isExerciseMediaUrl
+import com.gymvip.mobile.features.training.resolvePublishedMediaUrl
 import com.gymvip.mobile.presentation.theme.WarningAmber
 import gymvip_mobile.composeapp.generated.resources.Res
 import kotlinx.coroutines.launch
@@ -82,9 +84,12 @@ object ExerciseCatalogMediaConfig {
     var remoteMediaEnabled: Boolean = true
     const val baseUrl: String = "https://raw.githubusercontent.com/hasaneyldrm/exercises-dataset/main/"
 
-    fun url(relativePath: String): String? = relativePath
-        .takeIf { remoteMediaEnabled && it.isNotBlank() && !it.startsWith('/') && !it.contains("..") }
-        ?.let { baseUrl + it }
+    fun url(relativePath: String): String? {
+        if (!remoteMediaEnabled || relativePath.isBlank() || relativePath.contains("..")) return null
+        if (relativePath.startsWith("https://")) return relativePath.takeIf(::isExerciseMediaUrl)
+        if (relativePath.startsWith("/")) return resolvePublishedMediaUrl(relativePath)
+        return (baseUrl + relativePath).takeIf(::isExerciseMediaUrl)
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -112,7 +117,7 @@ fun ExerciseLibraryScreen(
     LaunchedEffect(accountId, reload) {
         loading = true
         error = null
-        runCatching { repository.loadCatalog() }
+        runCatching { repository.loadCatalog(accountId) }
             .onSuccess { exercises = it }
             .onFailure { error = "No se pudo abrir el catálogo de ejercicios. Intenta nuevamente." }
         favorites = runCatching { repository.favorites(accountId) }.getOrDefault(emptySet())
@@ -366,7 +371,7 @@ private fun ExerciseDetailSheet(
     onToggleFavorite: () -> Unit
 ) {
     val matchingRoutines = remember(exercise.id, routines) {
-        routines.filter { routine -> routine.items.any { it.exerciseId == "catalog:${exercise.id}" || exerciseIdForRoutineName(it.exerciseName) == exercise.id } }
+        routines.filter { routine -> routine.items.any { findRoutineExercise(listOf(exercise), it.exerciseId, it.exerciseName) != null } }
             .map { it.title }.distinct()
     }
     Column(

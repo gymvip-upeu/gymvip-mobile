@@ -74,7 +74,13 @@ class AuthRepositoryImpl(
                     return false
                 }
                 val now = Clock.System.now().toString()
-                val profile = localProfile?.toDomain()?.copy(accountId = accountId, roles = accountRoles) ?: MemberProfile(
+                val profile = localProfile?.toDomain()?.copy(
+                    accountId = accountId,
+                    roles = accountRoles,
+                    permissions = serverProfile?.permissions,
+                    organizationId = serverProfile?.organizationId,
+                    branchId = serverProfile?.branchId
+                ) ?: MemberProfile(
                     accountId = accountId,
                     email = secureTokenStore.getRememberedIdentifier().orEmpty().ifBlank { "admin@gymvip.local" },
                     firstName = accountRoles.accountRoleLabel(),
@@ -84,7 +90,10 @@ class AuthRepositoryImpl(
                     phone = null,
                     status = AccountStatus.ACTIVO,
                     lastSyncedAt = now,
-                    roles = accountRoles
+                    roles = accountRoles,
+                    permissions = serverProfile?.permissions,
+                    organizationId = serverProfile?.organizationId,
+                    branchId = serverProfile?.branchId
                 )
                 _authState.value = AuthState.Authenticated(profile, isCachedOffline = false)
                 return true
@@ -94,7 +103,13 @@ class AuthRepositoryImpl(
             val remoteResult = memberApi.getProfile(accountId)
             if (remoteResult.isSuccess) {
                 val now = Clock.System.now().toString()
-                val profile = remoteResult.getOrThrow().toDomain(now).copy(accountId = accountId, roles = accountRoles)
+                val profile = remoteResult.getOrThrow().toDomain(now).copy(
+                    accountId = accountId,
+                    roles = accountRoles,
+                    permissions = serverProfile?.permissions,
+                    organizationId = serverProfile?.organizationId,
+                    branchId = serverProfile?.branchId
+                )
                 database.gymVipDatabaseQueries.insertOrReplaceProfile(
                     accountId = profile.accountId,
                     email = profile.email,
@@ -123,7 +138,13 @@ class AuthRepositoryImpl(
                 val sessionStatus = memberApi.getSessionStatus().getOrNull()
                 if (sessionStatus?.mustChangePassword == true) {
                     val now = Clock.System.now().toString()
-                    val profile = localProfile?.toDomain()?.copy(accountId = accountId, roles = accountRoles) ?: MemberProfile(
+                    val profile = localProfile?.toDomain()?.copy(
+                    accountId = accountId,
+                    roles = accountRoles,
+                    permissions = serverProfile?.permissions,
+                    organizationId = serverProfile?.organizationId,
+                    branchId = serverProfile?.branchId
+                ) ?: MemberProfile(
                         accountId = accountId,
                         email = sessionStatus.email ?: secureTokenStore.getRememberedIdentifier().orEmpty().ifBlank { "Socio VIP" },
                         firstName = "Socio",
@@ -133,7 +154,10 @@ class AuthRepositoryImpl(
                         phone = null,
                         status = AccountStatus.ACTIVO,
                         lastSyncedAt = now,
-                        roles = accountRoles
+                        roles = accountRoles,
+                    permissions = serverProfile?.permissions,
+                    organizationId = serverProfile?.organizationId,
+                    branchId = serverProfile?.branchId
                     )
                     _authState.value = AuthState.PasswordChangeRequired(accountId, profile.email)
                     return true
@@ -145,7 +169,13 @@ class AuthRepositoryImpl(
 
             // Si hay desconexión o timeout pero existe perfil local previamente sincronizado:
             if (localProfile != null) {
-                _authState.value = AuthState.Authenticated(localProfile.toDomain().copy(accountId = accountId, roles = accountRoles), isCachedOffline = true)
+                _authState.value = AuthState.Authenticated(localProfile.toDomain().copy(
+                    accountId = accountId,
+                    roles = accountRoles,
+                    permissions = serverProfile?.permissions,
+                    organizationId = serverProfile?.organizationId,
+                    branchId = serverProfile?.branchId
+                ), isCachedOffline = true)
                 return true
             }
 
@@ -219,7 +249,10 @@ class AuthRepositoryImpl(
                         phone = null,
                         status = AccountStatus.ACTIVO,
                         lastSyncedAt = now,
-                        roles = accountRoles
+                        roles = accountRoles,
+                        permissions = dto.permissions,
+                        organizationId = dto.organizationId,
+                        branchId = dto.branchId
                     )
                     database.gymVipDatabaseQueries.insertOrReplaceProfile(
                         accountId = profile.accountId,
@@ -251,7 +284,13 @@ class AuthRepositoryImpl(
                     Result.failure(AppError.Forbidden("Debe cambiar su contraseña temporal antes de continuar"))
                 }
 
-                val profile = profileResult.getOrNull()?.toDomain(now)?.copy(accountId = accountId, roles = accountRoles) ?: MemberProfile(
+                val profile = profileResult.getOrNull()?.toDomain(now)?.copy(
+                    accountId = accountId,
+                    roles = accountRoles,
+                    permissions = dto.permissions,
+                    organizationId = dto.organizationId,
+                    branchId = dto.branchId
+                ) ?: MemberProfile(
                     accountId = accountId,
                     email = dto.email,
                     firstName = "Socio",
@@ -261,7 +300,10 @@ class AuthRepositoryImpl(
                     phone = null,
                     status = AccountStatus.ACTIVO,
                     lastSyncedAt = now,
-                    roles = accountRoles
+                    roles = accountRoles,
+                        permissions = dto.permissions,
+                        organizationId = dto.organizationId,
+                        branchId = dto.branchId
                 )
 
                 if (mustChange) {

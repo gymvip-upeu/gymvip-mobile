@@ -27,7 +27,8 @@ internal fun ProfileAccountSheet(
     onDismiss: () -> Unit,
     onOpenSettings: () -> Unit,
     onNavigateAdminScanner: () -> Unit,
-    onAvatarSeedChanged: (String) -> Unit
+    onAvatarSeedChanged: (String) -> Unit,
+    onEditProfile: (() -> Unit)? = null
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -60,6 +61,7 @@ internal fun ProfileAccountSheet(
                         viewModel = viewModel,
                         userRoles = userRoles,
                         onNavigateAdminScanner = onNavigateAdminScanner,
+                        onEditProfile = onEditProfile,
                         onAvatarSeedChanged = onAvatarSeedChanged,
                         modifier = Modifier
                             .fillMaxSize()

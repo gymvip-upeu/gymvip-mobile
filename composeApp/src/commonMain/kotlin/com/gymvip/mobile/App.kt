@@ -21,15 +21,16 @@ import com.gymvip.mobile.di.AppContainer
 import com.gymvip.mobile.notification.syncPushRegistration
 import com.gymvip.mobile.features.gyms.GymsExplorerScreen
 import com.gymvip.mobile.features.reservations.ClassesReservationsScreen
-import com.gymvip.mobile.features.training.TrainingExperienceScreen
-import com.gymvip.mobile.features.training.TrainingProgressScreen
 import com.gymvip.mobile.features.exercises.ExerciseLibraryScreen
 import com.gymvip.mobile.features.exercises.ExerciseCreditsScreen
+import com.gymvip.mobile.features.training.TrainingExperienceScreen
+import com.gymvip.mobile.features.training.TrainingProgressScreen
 import com.gymvip.mobile.presentation.component.VipDrawerContent
 import com.gymvip.mobile.presentation.component.VipNavigationBar
 import com.gymvip.mobile.presentation.component.VipTopAppBar
 import com.gymvip.mobile.presentation.navigation.AppBackHandler
 import com.gymvip.mobile.presentation.navigation.MainTab
+import com.gymvip.mobile.presentation.navigation.mainTabs
 import com.gymvip.mobile.presentation.navigation.NavDestination
 import com.gymvip.mobile.presentation.screen.auth.ActivationScreen
 import com.gymvip.mobile.presentation.screen.auth.LoginScreen
@@ -103,8 +104,8 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
             }
         }
 
-        LaunchedEffect(authState.isAuthenticated, authState.authenticatedProfile?.accountId) {
-            val accountId = authState.authenticatedProfile?.accountId?.takeIf { authState.isAuthenticated }
+        LaunchedEffect(authState.preferenceAccountId) {
+            val accountId = authState.preferenceAccountId
             AppContainer.configRepository.setActiveAccount(accountId)
             LocalBiometricGate.enabled = if (accountId != null) {
                 AppContainer.configRepository.getBooleanPreference("biometric_lock_enabled", false)
@@ -179,7 +180,15 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
         }
         val profileViewModel = if (authState.isAuthenticated && profileAccountId != null) {
             remember(profileAccountId) {
-                ProfileViewModel(memberRepository = AppContainer.memberRepository, accountId = profileAccountId)
+                ProfileViewModel(
+                    memberRepository = AppContainer.memberRepository,
+                    accountId = profileAccountId,
+                    isStaff = !com.gymvip.mobile.domain.model.AccountCapabilities(
+                        authState.authenticatedProfile?.roles.orEmpty(),
+                        authState.authenticatedProfile?.permissions
+                    ).isClient,
+                    initialProfile = authState.authenticatedProfile
+                )
             }
         } else null
         DisposableEffect(profileViewModel) {
@@ -188,13 +197,13 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
 
         val parentDestination = when (val destination = currentDestination) {
             NavDestination.Settings -> NavDestination.Main(currentTab)
-            NavDestination.Faq, NavDestination.Services, NavDestination.MemberCheckInScanner,
+            NavDestination.Faq -> NavDestination.Settings
+            NavDestination.Services, NavDestination.MemberCheckInScanner,
             NavDestination.ClassReservations -> NavDestination.Main(MainTab.HOME)
             NavDestination.GymExplorer -> if (authState.isAuthenticated) NavDestination.Main(MainTab.HOME) else NavDestination.Login
             NavDestination.MemberSignup -> NavDestination.Login
             NavDestination.ExerciseCatalog, NavDestination.TrainingProgress -> NavDestination.Main(MainTab.TRAINING)
-            NavDestination.ExerciseCredits -> NavDestination.Settings
-            NavDestination.EditProfile, NavDestination.Preferences, NavDestination.Permissions,
+            NavDestination.CommercialChanges, NavDestination.EditProfile, NavDestination.Preferences, NavDestination.Permissions,
             NavDestination.AccountSecurity -> NavDestination.Settings
             NavDestination.ConfirmEmail -> NavDestination.AccountSecurity
             NavDestination.Cart -> NavDestination.Main(MainTab.CATALOG)
@@ -234,7 +243,8 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
 
                 val consent = AppContainer.legalConsentRepository.fetchConsent(accountId).getOrNull()
                 val hasRequiredConsent = consent?.let {
-                    it.termsAccepted && it.privacyAcknowledged && it.documentVersion == "v1.0"
+                    it.termsAccepted && it.privacyAcknowledged &&
+                        it.documentVersion == com.gymvip.mobile.domain.model.CURRENT_TERMS_VERSION
                 } ?: false
 
                 if (!hasRequiredConsent) {
@@ -441,13 +451,15 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
             }
 
             is NavDestination.GymExplorer -> {
-                val accountId = authState.authenticatedProfile?.accountId ?: "public"
+                val accountId = authState.authenticatedProfile?.accountId ?: authState.directoryAccountId ?: "public"
                 GymsExplorerScreen(
                     accountId = accountId,
                     preferredBranchName = preferencesState.preferredBranchName,
                     repository = AppContainer.enterpriseTrainingRepository,
                     saasApi = AppContainer.saasExperienceApi,
                     canReview = authState.authenticatedProfile?.roles?.contains("CLIENTE") == true,
+                    canPurchaseMembership = authState.directoryOnly && authState.directoryAccountId != null,
+                    onMembershipActivated = { authViewModel.checkSession() },
                     onBranchSelected = {
                         currentDestination = if (authState.isAuthenticated) NavDestination.Main(currentTab) else NavDestination.Login
                     },
@@ -461,7 +473,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
             is NavDestination.WellnessPlanner -> {
                 com.gymvip.mobile.features.saas.WellnessPlannerScreen(
                     saasApi = AppContainer.saasExperienceApi,
-                    accountId = authState.authenticatedProfile?.accountId.orEmpty(),
+                    accountId = profileAccountId.orEmpty(),
                     weekStore = remember { com.gymvip.mobile.features.saas.WellnessWeekStore(AppContainer.database) },
                     onOpenExercises = { currentDestination = NavDestination.ExerciseCatalog },
                     onBack = { currentDestination = NavDestination.Main(MainTab.TRAINING) }
@@ -490,10 +502,6 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                 )
             }
 
-            is NavDestination.ExerciseCredits -> {
-                ExerciseCreditsScreen(onBack = { currentDestination = NavDestination.Settings })
-            }
-
             is NavDestination.TrainingProgress -> {
                 val accountId = authState.authenticatedProfile?.accountId ?: "public"
                 TrainingProgressScreen(
@@ -506,6 +514,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
             is NavDestination.ClassReservations -> {
                 ClassesReservationsScreen(
                     repository = AppContainer.enterpriseTrainingRepository,
+                    canReserve = authState.isAuthenticated && authState.authenticatedProfile?.roles?.contains("CLIENTE") == true,
                     onBack = { currentDestination = NavDestination.Main(MainTab.HOME) }
                 )
             }
@@ -521,7 +530,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                 FaqScreen(
                     getFaqsUseCase = AppContainer.getFaqsUseCase,
                     receptionWhatsAppNumber = AppContainer.configRepository.receptionWhatsAppNumber,
-                    onBack = { currentDestination = NavDestination.Main(MainTab.HOME) }
+                    onBack = { currentDestination = NavDestination.Settings }
                 )
             }
 
@@ -534,16 +543,37 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
 
             is NavDestination.Settings -> {
                 SettingsScreen(
-                    onBack = { currentDestination = NavDestination.Main(MainTab.PROFILE) },
+                    onBack = { currentDestination = NavDestination.Main(currentTab) },
                     onEditProfile = { currentDestination = NavDestination.EditProfile },
                     canEditProfile = authState.authenticatedProfile?.roles?.contains("CLIENTE") == true,
                     onAccountSecurity = { currentDestination = NavDestination.AccountSecurity },
                     onPermissions = { currentDestination = NavDestination.Permissions },
                     onAppearance = { currentDestination = NavDestination.Preferences },
-                    onExerciseCredits = { currentDestination = NavDestination.ExerciseCredits },
+                    onFaq = { currentDestination = NavDestination.Faq },
                     onTermsAndPrivacy = { currentDestination = NavDestination.TermsAndPrivacy() },
-                    onLogout = authViewModel::logout
+                    onExerciseCredits = { currentDestination = NavDestination.ExerciseCredits },
+                    onLogout = authViewModel::logout,
+                    onCommercialChanges = if (com.gymvip.mobile.domain.model.AccountCapabilities(
+                            authState.authenticatedProfile?.roles.orEmpty(),
+                            authState.authenticatedProfile?.permissions
+                        ).canReviewCommercialChanges) {
+                        { currentDestination = NavDestination.CommercialChanges }
+                    } else null
                 )
+            }
+
+            is NavDestination.CommercialChanges -> {
+                val profile = authState.authenticatedProfile
+                val canReview = profile != null && com.gymvip.mobile.domain.model.AccountCapabilities(profile.roles, profile.permissions).canReviewCommercialChanges
+                if (authState.isAuthenticated && profile != null && canReview) {
+                    com.gymvip.mobile.features.saas.CommercialChangesScreen(
+                        api = AppContainer.saasExperienceApi,
+                        accountId = profile.accountId,
+                        onBack = { currentDestination = NavDestination.Settings }
+                    )
+                } else {
+                    LaunchedEffect(Unit) { currentDestination = NavDestination.Settings }
+                }
             }
 
             is NavDestination.AccountSecurity -> {
@@ -559,6 +589,10 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                         }
                     )
                 }
+            }
+
+            is NavDestination.ExerciseCredits -> {
+                ExerciseCreditsScreen(onBack = { currentDestination = NavDestination.Settings })
             }
 
             is NavDestination.ConfirmEmail -> {
@@ -592,6 +626,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
             is NavDestination.Preferences -> {
                 PreferencesScreen(
                     viewModel = preferencesViewModel,
+                    canViewTechnicalDiagnostics = com.gymvip.mobile.domain.model.AccountCapabilities(authState.authenticatedProfile?.roles.orEmpty()).canViewTechnicalDiagnostics,
                     onBack = { currentDestination = NavDestination.Settings }
                 )
             }
@@ -611,19 +646,17 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                 }
                 val accountId = authState.authenticatedProfile?.accountId ?: "unknown_account"
                 val userRoles = authState.authenticatedProfile?.roles.orEmpty()
-                val isClient = userRoles.contains("CLIENTE")
-                val isStaff = userRoles.any { it != "CLIENTE" } && !isClient
+                val capabilities = com.gymvip.mobile.domain.model.AccountCapabilities(userRoles, authState.authenticatedProfile?.permissions)
+                val isClient = capabilities.isClient
+                val isStaff = !isClient
                 val isExecutive = userRoles.any { it == "ADMIN" || it == "SUPER_ADMIN" || it == "ADMIN_EMPRESA" || it == "GERENTE" || it == "GERENTE_GENERAL" || it == "GERENTE_SEDE" }
-                val visibleTabs = when {
-                    isClient -> listOf(MainTab.HOME, MainTab.MEMBERSHIP, MainTab.TRAINING, MainTab.CATALOG)
-                    userRoles.contains("AUDITOR") || userRoles.contains("AUDITOR_EMPRESA") -> listOf(MainTab.HOME, MainTab.INBOX)
-                    else -> listOf(MainTab.HOME, MainTab.CATALOG, MainTab.INBOX)
-                }
+                // El perfil se abre desde el avatar del encabezado, no ocupa una pestaña inferior.
+                val visibleTabs = capabilities.mainTabs().filterNot { it == MainTab.PROFILE }
                 val selectTab: (MainTab) -> Unit = { tab ->
                     if (tab == MainTab.PROFILE) {
                         showProfileSheet = true
                         com.gymvip.mobile.telemetry.VipAnalyticsTracker.logScreenView(tab.name)
-                    } else {
+                    } else if (tab in visibleTabs) {
                         currentTab = tab
                         currentDestination = NavDestination.Main(tab)
                         com.gymvip.mobile.telemetry.VipAnalyticsTracker.logScreenView(tab.name)
@@ -672,12 +705,14 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                 val inboxViewModel = remember(accountId) {
                     InboxViewModel(
                         getInboxUseCase = AppContainer.getInboxUseCase,
+                        unreadCountLoader = AppContainer.memberApi::getInboxUnreadCount,
                         accountId = accountId
                     )
                 }
                 DisposableEffect(inboxViewModel) {
                     onDispose { inboxViewModel.onCleared() }
                 }
+                val inboxState by inboxViewModel.uiState.collectAsState()
                 LaunchedEffect(requestedInboxItem, accountId) {
                     requestedInboxItem?.let { inboxViewModel.openFromPush(it); requestedInboxItem = null }
                 }
@@ -696,6 +731,12 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                             preferredBranchName = preferencesState.preferredBranchName,
                             isClient = isClient,
                             isStaff = isStaff,
+                            canBrowseCatalog = capabilities.canBrowseCatalog,
+                            canViewClasses = capabilities.canViewClasses,
+                            canViewExerciseLibrary = capabilities.canViewExerciseLibrary,
+                            onCommercialChanges = if (capabilities.canReviewCommercialChanges) {
+                                { currentDestination = NavDestination.CommercialChanges }
+                            } else null,
                             currentDestination = currentDestination,
                             currentTab = currentTab,
                             onSelectTab = selectTab,
@@ -703,14 +744,16 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                             onLogout = authViewModel::logout,
                             onCloseDrawer = { coroutineScope.launch { drawerState.close() } },
                             onSyncData = {
-                                catalogViewModel.refresh()
-                                favoritesViewModel.syncPending()
+                                if (capabilities.canBrowseCatalog) catalogViewModel.refresh()
+                                if (isClient) favoritesViewModel.syncPending()
                                 membershipViewModel.refresh()
                                 homeViewModel.refreshAll()
                                 inboxViewModel.refresh()
                                 coroutineScope.launch {
-                                    AppContainer.enterpriseTrainingRepository.syncPendingWorkouts(accountId)
-                                    if (userRoles.contains("CLIENTE")) refreshOrders()
+                                    if (isClient) {
+                                        AppContainer.enterpriseTrainingRepository.syncPendingWorkouts(accountId)
+                                        refreshOrders()
+                                    }
                                 }
                             }
                         )
@@ -719,26 +762,43 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                     Scaffold(
                         topBar = {
                             VipTopAppBar(
+                                unreadCount = inboxState.authoritativeUnreadCount?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt()
+                                    ?: if (inboxState.loadFailed) null else inboxState.unreadCount,
                                 title = when (currentTab) {
                                     MainTab.HOME -> "GYM VIP"
                                     MainTab.MEMBERSHIP -> "Membresía"
                                     MainTab.TRAINING -> "Entrenamiento"
-                                    MainTab.CATALOG -> "Catálogo"
+                                    MainTab.CATALOG -> if (isClient) "Catálogo" else "Consulta de catálogo"
                                     MainTab.INBOX -> "Avisos"
                                     MainTab.PROFILE -> "Mi Perfil"
                                 },
                                 onOpenDrawer = { coroutineScope.launch { drawerState.open() } },
+                                onOpenInbox = {
+                                    currentTab = MainTab.INBOX
+                                    currentDestination = NavDestination.Main(MainTab.INBOX)
+                                },
                                 profileAvatarSeed = profileAvatarSeed,
-                                onOpenProfile = { showProfileSheet = true }
+                                onOpenProfile = { showProfileSheet = true },
+                                onSyncClick = {
+                                    if (capabilities.canBrowseCatalog) catalogViewModel.refresh()
+                                    if (isClient) favoritesViewModel.syncPending()
+                                    membershipViewModel.refresh()
+                                    homeViewModel.refreshAll()
+                                    inboxViewModel.refresh()
+                                    coroutineScope.launch {
+                                        if (isClient) {
+                                            AppContainer.enterpriseTrainingRepository.syncPendingWorkouts(accountId)
+                                            refreshOrders()
+                                        }
+                                    }
+                                }
                             )
                         },
                         bottomBar = {
                             VipNavigationBar(
                                 currentTab = currentTab,
                                 visibleTabs = visibleTabs,
-                                onTabSelected = { tab ->
-                                    if (tab in visibleTabs) selectTab(tab)
-                                }
+                                onTabSelected = selectTab
                             )
                         }
                     ) { innerPadding ->
@@ -756,6 +816,11 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                                     isStaff = isStaff,
                                     userRoles = userRoles,
                                     preferredBranchName = preferencesState.preferredBranchName,
+                                    canBrowseCatalog = capabilities.canBrowseCatalog,
+                                    canViewStaffTraining = capabilities.canViewClasses || capabilities.canViewExerciseLibrary,
+                                    onCommercialChanges = if (capabilities.canReviewCommercialChanges) {
+                                        { currentDestination = NavDestination.CommercialChanges }
+                                    } else null,
                                     onNavigateTab = selectTab,
                                     onNavigateCheckInScanner = { currentDestination = NavDestination.MemberCheckInScanner },
                                     onNavigateGymExplorer = { currentDestination = NavDestination.GymExplorer },
@@ -766,7 +831,11 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                                     viewModel = membershipViewModel,
                                     userRoles = userRoles
                                 )
-                                MainTab.TRAINING -> if (!isStaff) TrainingExperienceScreen(
+                                MainTab.TRAINING -> if (isStaff) com.gymvip.mobile.features.training.StaffTrainingScreen(
+                                    capabilities = capabilities,
+                                    onOpenExercises = { currentDestination = NavDestination.ExerciseCatalog },
+                                    onOpenClasses = { currentDestination = NavDestination.ClassReservations }
+                                ) else TrainingExperienceScreen(
                                     accountId = accountId,
                                     repository = AppContainer.enterpriseTrainingRepository,
                                     exerciseRepository = AppContainer.exerciseCatalogRepository,
@@ -776,11 +845,11 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                                     onOpenProgress = { currentDestination = NavDestination.TrainingProgress },
                                     onOpenClasses = { currentDestination = NavDestination.ClassReservations }
                                 )
-                                MainTab.CATALOG -> CatalogScreen(
+                                MainTab.CATALOG -> if (capabilities.canBrowseCatalog) CatalogScreen(
                                     catalogViewModel = catalogViewModel,
                                     favoritesViewModel = favoritesViewModel,
                                     receptionWhatsAppNumber = AppContainer.configRepository.receptionWhatsAppNumber,
-                                    canPurchase = userRoles.contains("CLIENTE"),
+                                    canPurchase = isClient,
                                     cartCount = shoppingCart.totalQuantity,
                                     cartError = cartError,
                                     isRefreshingCart = refreshingOrders,
@@ -800,29 +869,38 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                                         viewModel = it,
                                         userRoles = userRoles,
                                         onNavigateAdminScanner = { currentDestination = NavDestination.AdminScanner },
+                                        onEditProfile = if (isClient) {
+                                            { currentDestination = NavDestination.EditProfile }
+                                        } else null,
                                         onAvatarSeedChanged = { profileAvatarSeed = it }
                                     )
                                 }
                             }
                         }
                     }
-                }
-                if (showProfileSheet) {
-                    profileViewModel?.let { viewModel ->
-                        ProfileAccountSheet(
-                            viewModel = viewModel,
-                            userRoles = userRoles,
-                            onDismiss = { showProfileSheet = false },
-                            onOpenSettings = {
-                                showProfileSheet = false
-                                currentDestination = NavDestination.Settings
-                            },
-                            onNavigateAdminScanner = {
-                                showProfileSheet = false
-                                currentDestination = NavDestination.AdminScanner
-                            },
-                            onAvatarSeedChanged = { profileAvatarSeed = it }
-                        )
+                    if (showProfileSheet) {
+                        profileViewModel?.let { viewModel ->
+                            ProfileAccountSheet(
+                                viewModel = viewModel,
+                                userRoles = userRoles,
+                                onDismiss = { showProfileSheet = false },
+                                onOpenSettings = {
+                                    showProfileSheet = false
+                                    currentDestination = NavDestination.Settings
+                                },
+                                onNavigateAdminScanner = {
+                                    showProfileSheet = false
+                                    currentDestination = NavDestination.AdminScanner
+                                },
+                                onAvatarSeedChanged = { profileAvatarSeed = it },
+                                onEditProfile = if (isClient) {
+                                    {
+                                        showProfileSheet = false
+                                        currentDestination = NavDestination.EditProfile
+                                    }
+                                } else null
+                            )
+                        }
                     }
                 }
             }

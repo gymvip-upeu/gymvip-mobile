@@ -232,6 +232,16 @@ class MemberApi(
     /**
      * Consulta bandeja de notificaciones y avisos del socio (GET /api/v1/member-app/inbox, HU-15, HU-34).
      */
+    @kotlinx.serialization.Serializable
+    private data class UnreadCount(val unreadCount: Long)
+    suspend fun getInboxUnreadCount(accountId: String): Result<Long> = GymVipHttpClient.safeApiCall {
+        val response = client.get("$baseUrl/api/v1/member-app/inbox/unread-count") {
+            attributes.put(GymVipHttpClient.expectedAccountId, accountId)
+        }
+        if (response.status != HttpStatusCode.OK) throw GymVipHttpClient.parseResponseError(response)
+        response.body<UnreadCount>().unreadCount.also { require(it >= 0) }
+    }
+
     suspend fun getInbox(archived: Boolean = false): Result<List<InboxItemDto>> = GymVipHttpClient.safeApiCall {
         val query = if (archived) "?archived=true" else ""
         val response = client.get("$baseUrl/api/v1/member-app/inbox$query")

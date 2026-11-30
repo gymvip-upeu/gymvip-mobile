@@ -1,5 +1,17 @@
 package com.gymvip.mobile.presentation.navigation
 
+import com.gymvip.mobile.domain.model.AccountCapabilities
+
+fun AccountCapabilities.mainTabs(): List<MainTab> = if (isClient) {
+    listOf(MainTab.HOME, MainTab.MEMBERSHIP, MainTab.TRAINING, MainTab.CATALOG, MainTab.PROFILE)
+} else buildList {
+    add(MainTab.HOME)
+    if (canViewClasses || canViewExerciseLibrary) add(MainTab.TRAINING)
+    if (canBrowseCatalog) add(MainTab.CATALOG)
+    add(MainTab.INBOX)
+    add(MainTab.PROFILE)
+}
+
 enum class MainTab(val title: String) {
     HOME("Inicio"),
     MEMBERSHIP("Membresía"),
@@ -27,6 +39,7 @@ sealed class NavDestination {
     data object ClassReservations : NavDestination()
     data object Faq : NavDestination()
     data object Settings : NavDestination()
+    data object CommercialChanges : NavDestination()
     data object EditProfile : NavDestination()
     data object Preferences : NavDestination()
     data object Services : NavDestination()

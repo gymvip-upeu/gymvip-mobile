@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.gymvip.mobile.data.remote.api.MemberSignupApi
 import com.gymvip.mobile.data.remote.api.MemberSignupChallenge
 import com.gymvip.mobile.data.remote.api.MemberSignupRequest
+import com.gymvip.mobile.domain.model.CURRENT_TERMS_VERSION
 import com.gymvip.mobile.domain.error.AppError
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
@@ -25,6 +26,7 @@ fun MemberSignupScreen(api: MemberSignupApi, onBack: () -> Unit, onExplore: () -
     val scope = rememberCoroutineScope()
     val links = LocalUriHandler.current
     var available by remember { mutableStateOf(SignupAvailability.Loading) }
+    var availabilityMessage by remember { mutableStateOf<String?>(null) }
     var firstName by remember { mutableStateOf("") }
     var lastName by remember { mutableStateOf("") }
     var dni by remember { mutableStateOf("") }
@@ -42,14 +44,17 @@ fun MemberSignupScreen(api: MemberSignupApi, onBack: () -> Unit, onExplore: () -
     var attempt by remember { mutableIntStateOf(0) }
     LaunchedEffect(api, attempt) {
         available = SignupAvailability.Loading
-        api.isAvailable()
-            .onSuccess { available = if (it) SignupAvailability.Open else SignupAvailability.Closed }
+        api.availability()
+            .onSuccess {
+                available = if (it.enabled) SignupAvailability.Open else SignupAvailability.Closed
+                availabilityMessage = it.message?.takeIf { text -> text.length <= 240 && !text.contains("://") && !text.contains("/api/") }
+            }
             .onFailure { available = SignupAvailability.Unknown }
     }
 
     fun requestCodes() {
         val request = MemberSignupRequest(firstName.trim(), lastName.trim(), dni, birthDate.trim(),
-            email.trim(), "+51" + phone, accepted)
+            email.trim(), "+51" + phone, accepted, termsVersion = CURRENT_TERMS_VERSION)
         if (runCatching { LocalDate.parse(request.birthDate) }.isFailure ||
             !request.email.matches(Regex("[^@ ]+@[^@ ]+[.][^@ ]+")) ||
             phone.length != 9 || !phone.startsWith('9')) {
@@ -82,7 +87,9 @@ fun MemberSignupScreen(api: MemberSignupApi, onBack: () -> Unit, onExplore: () -
                     TextButton(onClick = onExplore) { Text("Explorar gimnasios") }
                 }
                 available == SignupAvailability.Closed -> {
-                    Text("El registro de cuentas está deshabilitado por el momento.")
+                    Text(availabilityMessage ?: "El registro de cuentas está deshabilitado por el momento.")
+                    Text("Puedes consultar los gimnasios publicados. La creación de una cuenta estará disponible cuando la plataforma habilite el registro.")
+                    OutlinedButton(onClick = { attempt++ }) { Text("Comprobar disponibilidad") }
                     TextButton(onClick = onExplore) { Text("Explorar gimnasios") }
                 }
                 completed -> {
@@ -116,6 +123,7 @@ fun MemberSignupScreen(api: MemberSignupApi, onBack: () -> Unit, onExplore: () -
                     SignupField("Fecha de nacimiento (AAAA-MM-DD)", birthDate, { birthDate = it.take(10) })
                     SignupField("Correo electrónico", email, { email = it.take(150) }, KeyboardType.Email)
                     SignupField("WhatsApp (+51)", phone, { phone = it.filter(Char::isDigit).take(9) }, KeyboardType.Phone)
+                    Text("Términos " + CURRENT_TERMS_VERSION + ". La membresía y los servicios dependen del gimnasio y plan elegidos. Los pagos digitales se confirman en el servidor. Los reajustes de las empresas se comunican con motivo, versión y vigencia para su aceptación o consulta.")
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = accepted, onCheckedChange = { accepted = it })
                         Text("Acepto los términos y la política de privacidad.")

@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.gymvip.mobile.data.remote.api.getPlatformHttpEngine
+import com.gymvip.mobile.data.remote.api.GymVipHttpClient
 import com.gymvip.mobile.presentation.screen.catalog.decodeCatalogThumbnail
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
@@ -33,9 +34,21 @@ internal fun isExerciseMediaUrl(raw: String): Boolean = runCatching {
         url.user == null && url.password == null
 }.getOrDefault(false)
 
+internal fun resolvePublishedMediaUrl(raw: String, backendBaseUrl: String = GymVipHttpClient.baseUrl): String? {
+    if (isExerciseMediaUrl(raw)) return raw
+    val mediaRoute = Regex("^/api/v1/public/media/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+    if (!mediaRoute.matches(raw)) return null
+    return (backendBaseUrl.trimEnd('/') + raw).takeIf(::isExerciseMediaUrl)
+}
+
 @Composable
 internal fun ExerciseImage(exercise: ExerciseDto) {
-    val url = exercise.imageUrl?.takeIf(::isExerciseMediaUrl) ?: return
+    PublishedImage(exercise.name, exercise.imageUrl)
+}
+
+@Composable
+internal fun PublishedImage(description: String, imageUrl: String?) {
+    val url = imageUrl?.let(::resolvePublishedMediaUrl) ?: return
     val bitmap by produceState<ImageBitmap?>(null, url) {
         value = try {
             HttpClient(getPlatformHttpEngine()) {
@@ -59,7 +72,7 @@ internal fun ExerciseImage(exercise: ExerciseDto) {
     bitmap?.let {
         Image(
             bitmap = it,
-            contentDescription = exercise.name,
+            contentDescription = description,
             contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxWidth().heightIn(max = 210.dp)
         )

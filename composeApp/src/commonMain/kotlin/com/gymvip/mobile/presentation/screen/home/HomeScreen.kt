@@ -73,6 +73,9 @@ fun HomeScreen(
     isStaff: Boolean = false,
     userRoles: List<String> = emptyList(),
     preferredBranchName: String = "VIP Center Fit — Sede Central",
+    canBrowseCatalog: Boolean = com.gymvip.mobile.domain.model.AccountCapabilities(userRoles).canBrowseCatalog,
+    canViewStaffTraining: Boolean = false,
+    onCommercialChanges: (() -> Unit)? = null,
     onNavigateTab: (MainTab) -> Unit,
     onNavigateCheckInScanner: () -> Unit = {},
     onNavigateGymExplorer: () -> Unit = {},
@@ -88,24 +91,36 @@ fun HomeScreen(
                 .verticalScroll(scrollState).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text("Panel de gestión", style = MaterialTheme.typography.headlineMedium)
-            Text("Bienvenido al panel de administración y control operativo.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (userRoles.any { it == "ADMIN" || it == "RECEPCION" || it == "GERENTE" }) {
+            Text("Mi espacio de trabajo", style = MaterialTheme.typography.headlineMedium)
+            Text("Consulta la información disponible para tu función en el gimnasio.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            onCommercialChanges?.let { open ->
+                com.gymvip.mobile.features.saas.CommercialChangesNotice(wellness, accountId, open)
+            }
+            if (canBrowseCatalog) {
                 QuickActionCard(
                     icon = MainTab.CATALOG.navigationIcon,
-                    title = "Catálogo y stock",
+                    title = "Consultar catálogo",
                     subtitle = "Consulta los productos disponibles",
                     onClick = { onNavigateTab(MainTab.CATALOG) },
                     modifier = Modifier.fillMaxWidth()
                 )
+            }
+            if (canViewStaffTraining) {
                 QuickActionCard(
-                    icon = MainTab.INBOX.navigationIcon,
-                    title = "Avisos generales",
-                    subtitle = "Consulta comunicados del gimnasio",
-                    onClick = { onNavigateTab(MainTab.INBOX) },
+                    icon = MainTab.TRAINING.navigationIcon,
+                    title = "Entrenamiento de la sede",
+                    subtitle = "Consulta clases y material de entrenamiento",
+                    onClick = { onNavigateTab(MainTab.TRAINING) },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
+            QuickActionCard(
+                    icon = MainTab.INBOX.navigationIcon,
+                    title = "Avisos de tu cuenta",
+                    subtitle = "Consulta avisos y respuestas para tu cuenta",
+                    onClick = { onNavigateTab(MainTab.INBOX) },
+                    modifier = Modifier.fillMaxWidth()
+                )
             QuickActionCard(
                 icon = MainTab.PROFILE.navigationIcon,
                 title = "Cuenta y seguridad",

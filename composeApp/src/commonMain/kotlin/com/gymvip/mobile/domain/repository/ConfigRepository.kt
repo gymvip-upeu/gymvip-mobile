@@ -10,6 +10,7 @@ interface ConfigRepository {
     
     // Tema y apariencia
     fun getThemePreference(): Flow<String>
+    fun getLastSavedEpochMs(): Flow<Long?>
     suspend fun setThemePreference(theme: String)
     
     // Opciones de accesibilidad reales

@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -26,7 +24,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -50,6 +47,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun ClassesReservationsScreen(
     repository: EnterpriseTrainingRepository,
+    canReserve: Boolean = false,
     onBack: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -86,8 +84,9 @@ fun ClassesReservationsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             GuideHint(
-                title = "Validación de cupos en servidor",
-                description = "Toda reserva verifica tu membresía vigente y disponibilidad de cupos en tiempo real para evitar sobreocupación o reservas duplicadas."
+                title = if (canReserve) "Reserva tu próxima clase" else "Programación de clases",
+                description = if (canReserve) "Consulta horarios y reserva con tu membresía vigente. Recibirás la confirmación en tu cuenta."
+                    else "Consulta horarios y disponibilidad de tu ámbito. La gestión de participantes está disponible en Clases y Entrenamiento del portal web."
             )
 
             if (!feedback.isNullOrBlank()) {
@@ -101,30 +100,27 @@ fun ClassesReservationsScreen(
             } else {
                 classes.forEach { item ->
                     val available = (item.capacity - item.reservedCount).coerceAtLeast(0)
-                    val occupancy = if (item.capacity > 0) (item.reservedCount.toFloat() / item.capacity).coerceIn(0f, 1f) else 0f
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         shape = RoundedCornerShape(14.dp)
                     ) {
-                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(item.category, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                                Spacer(Modifier.weight(1f))
-                                Text("${item.durationMinutes} min", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                            }
-                            Text(item.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                            Text("Instructor · ${item.trainerName}", style = MaterialTheme.typography.bodyMedium)
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(item.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("${item.category} • ${item.trainerName}", style = MaterialTheme.typography.bodySmall)
                             if (!item.branchName.isNullOrBlank()) {
-                                Text(item.branchName.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(item.branchName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Text("Horario: ${formatClassTime(item.startsAt)} (${item.durationMinutes} min)", style = MaterialTheme.typography.bodySmall)
-                            LinearProgressIndicator(progress = { occupancy }, modifier = Modifier.fillMaxWidth())
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("${item.reservedCount.coerceAtMost(item.capacity)} inscritos", style = MaterialTheme.typography.labelMedium)
-                                Text("$available cupos libres", style = MaterialTheme.typography.labelMedium, color = if (available > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                            if (canReserve) {
+                                Text("Cupos disponibles: $available / ${item.capacity}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            } else {
+                                Text("Estado: ${item.status?.lowercase()?.replace('_', ' ')?.replaceFirstChar { it.uppercase() } ?: "No informado"}",
+                                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Reservas: ${item.reservedCount} / ${item.capacity}", style = MaterialTheme.typography.labelMedium)
                             }
-                            if (item.reservedByMe) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            if (canReserve && item.reservedByMe) {
                                 Text(
                                     if (item.myReservationStatus == "LISTA_ESPERA") "En lista de espera" else "Reserva confirmada",
                                     color = MaterialTheme.colorScheme.primary
@@ -138,7 +134,7 @@ fun ClassesReservationsScreen(
                                         changingClass = null
                                     }
                                 }, modifier = Modifier.fillMaxWidth()) { Text(if (item.myReservationStatus == "LISTA_ESPERA") "Salir de lista de espera" else "Cancelar reserva") }
-                            } else {
+                            } else if (canReserve) {
                                 Button(enabled = changingClass == null, onClick = {
                                     changingClass = item.id
                                     scope.launch {

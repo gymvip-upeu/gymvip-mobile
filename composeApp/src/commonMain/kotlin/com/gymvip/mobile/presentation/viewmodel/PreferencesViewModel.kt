@@ -16,7 +16,8 @@ import kotlinx.coroutines.launch
 
 data class PreferencesUiState(
     val currentTheme: String = "SYSTEM", // SYSTEM, DARK, LIGHT, DARK_GOLD
-    val fontScale: Float = 1.0f,
+    val fontScale: Float = 0f,
+    val lastSavedEpochMs: Long? = null,
     val highContrast: Boolean = false,
     val reduceMotion: Boolean = false,
     val showGuides: Boolean = true,
@@ -32,6 +33,11 @@ class PreferencesViewModel(
     val uiState: StateFlow<PreferencesUiState> = _uiState.asStateFlow()
 
     init {
+        scope.launch {
+            configRepository.getLastSavedEpochMs().collect { savedAt ->
+                _uiState.value = _uiState.value.copy(lastSavedEpochMs = savedAt)
+            }
+        }
         combine(
             configRepository.getThemePreference(),
             configRepository.getFontScale(),

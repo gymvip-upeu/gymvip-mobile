@@ -18,7 +18,8 @@ data class MemberSignupRequest(
     val birthDate: String,
     val email: String,
     val phone: String,
-    val acceptedTerms: Boolean
+    val acceptedTerms: Boolean,
+    val termsVersion: String? = null
 ) {
     override fun toString() = "MemberSignupRequest(datos omitidos)"
 }
@@ -27,7 +28,7 @@ data class MemberSignupRequest(
 data class MemberSignupChallenge(val challengeId: String, val expiresInMinutes: Int)
 
 @Serializable
-private data class Availability(val enabled: Boolean)
+data class SignupAvailabilityDto(val enabled: Boolean, val reasonCode: String? = null, val message: String? = null)
 
 @Serializable
 private data class SignupVerification(val emailCode: String, val whatsappCode: String) {
@@ -37,11 +38,13 @@ private data class SignupVerification(val emailCode: String, val whatsappCode: S
 class MemberSignupApi(private val client: HttpClient) {
     private val endpoint get() = "${GymVipHttpClient.baseUrl}/api/v1/public/member-signups"
 
-    suspend fun isAvailable(): Result<Boolean> = runCatching {
+    suspend fun availability(): Result<SignupAvailabilityDto> = runCatching {
         val response = client.get("$endpoint/availability")
         if (response.status != HttpStatusCode.OK) throw GymVipHttpClient.parseResponseError(response)
-        response.body<Availability>().enabled
+        response.body<SignupAvailabilityDto>()
     }
+
+    suspend fun isAvailable(): Result<Boolean> = availability().map { it.enabled }
 
     suspend fun start(request: MemberSignupRequest): Result<MemberSignupChallenge> = runCatching {
         val response = client.post(endpoint) {

@@ -132,7 +132,7 @@ class LegalConsentRepositoryImpl(
             termsAccepted = termsAccepted,
             privacyAcknowledged = privacyAcknowledged,
             whatsappConsent = whatsappConsent,
-            documentVersion = "v1.0"
+            documentVersion = com.gymvip.mobile.domain.model.CURRENT_TERMS_VERSION
         )
         val remote = memberApi.submitConsents(req)
         return if (remote.isSuccess) {
@@ -155,15 +155,6 @@ class LegalConsentRepositoryImpl(
             )
             Result.success(consent)
         } else {
-            // Guardar localmente para offline si falla la conexión
-            database.gymVipDatabaseQueries.insertOrReplaceConsent(
-                accountId = accountId,
-                termsAccepted = if (termsAccepted) 1L else 0L,
-                privacyAcknowledged = if (privacyAcknowledged) 1L else 0L,
-                whatsappConsent = if (whatsappConsent) 1L else 0L,
-                documentVersion = "v1.0",
-                acceptedAt = null
-            )
             Result.failure(remote.exceptionOrNull() ?: Exception("Error al guardar consentimientos"))
         }
     }

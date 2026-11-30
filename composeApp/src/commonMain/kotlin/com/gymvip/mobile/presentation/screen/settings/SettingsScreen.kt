@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalUriHandler
 import com.gymvip.mobile.di.AppContainer
 import kotlinx.coroutines.launch
 
@@ -85,10 +86,14 @@ internal fun SettingsScreen(
     onAccountSecurity: () -> Unit,
     onPermissions: () -> Unit,
     onAppearance: () -> Unit,
-    onExerciseCredits: () -> Unit,
+    onFaq: () -> Unit,
     onTermsAndPrivacy: () -> Unit,
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    onCommercialChanges: (() -> Unit)? = null,
+    onExerciseCredits: (() -> Unit)? = null
 ) {
+    val links = LocalUriHandler.current
+    var supportError by remember { mutableStateOf<String?>(null) }
     SettingsPage(title = "Ajustes", onBack = onBack) {
         SettingsSection("Perfil y cuenta") {
             if (canEditProfile) {
@@ -99,15 +104,31 @@ internal fun SettingsScreen(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             SettingsRow("Permisos de la aplicación", Icons.Outlined.Security, onPermissions)
         }
-        SettingsSection("Apariencia") {
-            SettingsRow("Tema de la aplicación", Icons.Outlined.Palette, onAppearance)
+        SettingsSection("Preferencias") {
+            SettingsRow("Apariencia, accesibilidad y guías", Icons.Outlined.Palette, onAppearance)
         }
-        SettingsSection("Entrenamiento") {
-            SettingsRow("Créditos del catálogo de ejercicios", Icons.Outlined.FitnessCenter, onExerciseCredits)
+        onExerciseCredits?.let { open ->
+            SettingsSection("Entrenamiento") {
+                SettingsRow("Créditos del catálogo de ejercicios", Icons.Outlined.FitnessCenter, open)
+            }
         }
         val scope = rememberCoroutineScope()
         var resetHelpFeedback by remember { mutableStateOf<String?>(null) }
         SettingsSection("Ayuda y tutoriales") {
+            SettingsRow("Preguntas frecuentes", Icons.AutoMirrored.Outlined.HelpOutline, onFaq)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            if (!canEditProfile) {
+                SettingsRow("Ayuda con el sistema", Icons.AutoMirrored.Outlined.HelpOutline) {
+                    runCatching { links.openUri("https://gymvip-frontend.vercel.app/soporte") }
+                        .onFailure { supportError = "No se pudo abrir el portal de soporte. Reintenta." }
+                }
+                Text(
+                    "Abre el portal para consultar o reportar problemas de la plataforma.",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+                supportError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
+            }
             SettingsRow("Restablecer guías y ayudas contextuales", Icons.AutoMirrored.Outlined.HelpOutline) {
                 scope.launch {
                     listOf(
@@ -136,14 +157,20 @@ internal fun SettingsScreen(
         }
         SettingsSection("Legal") {
             SettingsRow("Términos y privacidad", Icons.Outlined.Description, onTermsAndPrivacy)
+            onCommercialChanges?.let { open ->
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SettingsRow("Condiciones de mi empresa", Icons.Outlined.Description, open)
+            }
         }
         var channelPreferences by remember { mutableStateOf<NotificationPreferencesDto?>(null) }
         var savingChannels by remember { mutableStateOf(false) }
         var channelError by remember { mutableStateOf<String?>(null) }
         var releaseStatusText by remember { mutableStateOf<String?>(null) }
         LaunchedEffect(Unit) {
-            AppContainer.saasExperienceApi.getNotificationPreferences().onSuccess {
-                channelPreferences = it
+            if (canEditProfile) {
+                AppContainer.saasExperienceApi.getNotificationPreferences().onSuccess {
+                    channelPreferences = it
+                }
             }
             installedAndroidVersionCode?.let { versionCode ->
                 AppContainer.saasExperienceApi.getLatestAppRelease(versionCode).onSuccess { release ->
@@ -165,33 +192,37 @@ internal fun SettingsScreen(
                 savingChannels = false
             }
         }
-        SettingsSection("Notificaciones Opt-in y Versión App") {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Push promociones (opcional)", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                Switch(
-                    checked = channelPreferences?.channelPushPromotions == true,
-                    enabled = channelPreferences != null && !savingChannels,
-                    onCheckedChange = { checked ->
-                        channelPreferences?.copy(channelPushPromotions = checked)?.let(saveChannels)
-                    }
-                )
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Email promociones (opcional)", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                Switch(
-                    checked = channelPreferences?.channelEmailPromotions == true,
-                    enabled = channelPreferences != null && !savingChannels,
-                    onCheckedChange = { checked ->
-                        channelPreferences?.copy(channelEmailPromotions = checked)?.let(saveChannels)
-                    }
-                )
+        SettingsSection("Notificaciones y versión") {
+            Text("GYM VIP · ${com.gymvip.mobile.util.installedAppVersionLabel}",
+                style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(16.dp))
+            if (canEditProfile) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Push promociones (opcional)", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Switch(
+                        checked = channelPreferences?.channelPushPromotions == true,
+                        enabled = channelPreferences != null && !savingChannels,
+                        onCheckedChange = { checked ->
+                            channelPreferences?.copy(channelPushPromotions = checked)?.let(saveChannels)
+                        }
+                    )
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Email promociones (opcional)", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Switch(
+                        checked = channelPreferences?.channelEmailPromotions == true,
+                        enabled = channelPreferences != null && !savingChannels,
+                        onCheckedChange = { checked ->
+                            channelPreferences?.copy(channelEmailPromotions = checked)?.let(saveChannels)
+                        }
+                    )
+                }
             }
             channelError?.let { message ->
                 Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))

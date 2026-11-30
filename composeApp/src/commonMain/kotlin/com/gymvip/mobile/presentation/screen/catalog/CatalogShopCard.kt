@@ -66,7 +66,7 @@ internal fun CatalogShopCard(
     product: Product,
     isFinished: Boolean,
     onViewDetails: () -> Unit,
-    onAddToFavorites: (Product) -> Unit,
+    onAddToFavorites: ((Product) -> Unit)?,
     onAddToCart: ((Product) -> Unit)?,
     thumbnail: @Composable () -> Unit,
     modifier: Modifier = Modifier,
@@ -91,7 +91,7 @@ internal fun CatalogShopCard(
                         style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 }
             }
-            Surface(Modifier.align(Alignment.TopEnd).padding(8.dp), shape = CircleShape,
+            if (onAddToFavorites != null) Surface(Modifier.align(Alignment.TopEnd).padding(8.dp), shape = CircleShape,
                 color = colors.surface.copy(alpha = 0.94f)) {
                 IconButton(onClick = { onAddToFavorites(product) }) {
                     Icon(if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,

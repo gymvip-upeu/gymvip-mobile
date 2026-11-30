@@ -1,8 +1,14 @@
 package com.gymvip.mobile.presentation.screen.preferences
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,10 +49,14 @@ import com.gymvip.mobile.presentation.screen.settings.SettingsPage
 import com.gymvip.mobile.presentation.theme.accentForeground
 import com.gymvip.mobile.presentation.viewmodel.PreferencesViewModel
 import com.gymvip.mobile.util.isDevelopmentBuild
+import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 @Composable
 fun PreferencesScreen(
     viewModel: PreferencesViewModel,
+    canViewTechnicalDiagnostics: Boolean = false,
     onBack: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -136,11 +146,17 @@ fun PreferencesScreen(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     ScaleOptionChip(
+                        label = "SO",
+                        selected = state.fontScale <= 0f,
+                        onClick = { viewModel.setFontScale(0f) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ScaleOptionChip(
                         label = "100%",
-                        selected = state.fontScale <= 1.05f,
+                        selected = state.fontScale in 0.85f..1.05f,
                         onClick = { viewModel.setFontScale(1.0f) },
                         modifier = Modifier.weight(1f)
                     )
@@ -275,6 +291,10 @@ fun PreferencesScreen(
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            border = BorderStroke(
+                width = if (state.highContrast) 2.dp else 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant
+            ),
             shape = RoundedCornerShape(12.dp)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
@@ -292,8 +312,21 @@ fun PreferencesScreen(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Este texto refleja el tamaño de fuente, contraste y tema visual seleccionados.",
+                    text = "Así se verán el tema, el tamaño del texto y el contraste elegidos.",
                     style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                val savedLabel = state.lastSavedEpochMs?.let { epoch ->
+                    runCatching {
+                        val dt = Instant.fromEpochMilliseconds(epoch)
+                            .toLocalDateTime(TimeZone.of("America/Lima"))
+                        "Guardado a las ${dt.hour.toString().padStart(2, '0')}:${dt.minute.toString().padStart(2, '0')} · Lima"
+                    }.getOrNull()
+                } ?: "Sin cambios guardados aún en esta cuenta"
+                Text(
+                    text = savedLabel,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -305,7 +338,7 @@ fun PreferencesScreen(
         OutlinedButton(
             onClick = { viewModel.resetToDefaults() },
             shape = RoundedCornerShape(8.dp),
-            modifier = Modifier.fillMaxWidth().height(44.dp)
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
         ) {
             Icon(Icons.Outlined.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(6.dp))
@@ -315,7 +348,7 @@ fun PreferencesScreen(
         // ==========================================
         // 4. SERVIDOR API (SOLO DESARROLLO)
         // ==========================================
-        if (isDevelopmentBuild) {
+        if (isDevelopmentBuild && canViewTechnicalDiagnostics) {
             Spacer(modifier = Modifier.height(20.dp))
             Text(
                 text = "ENTORNO / SERVIDOR API (Desarrollo)",
@@ -364,10 +397,12 @@ private fun ScaleOptionChip(
     val contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
     Box(
         modifier = modifier
-            .height(38.dp)
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(containerColor)
-            .clickable { onClick() },
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .semantics { contentDescription = if (label == "SO") "Tamaño de texto del sistema" else "Tamaño de texto $label" }
+            .padding(vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(text = label, color = contentColor, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)

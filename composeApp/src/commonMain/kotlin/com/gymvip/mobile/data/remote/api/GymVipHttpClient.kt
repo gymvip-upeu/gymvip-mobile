@@ -22,6 +22,9 @@ import kotlinx.serialization.json.Json
 
 object GymVipHttpClient {
 
+    /** Atributo local: nunca se transmite como header ni como parte del payload. */
+    internal val expectedAccountId = io.ktor.util.AttributeKey<String>("GymVipExpectedAccountId")
+
     const val PRODUCTION_SERVER_URL = "https://gymvip-backend.onrender.com"
 
     private var _customBaseUrl: String? = null
@@ -79,17 +82,31 @@ object GymVipHttpClient {
                 socketTimeoutMillis = 60_000
             }
 
-            if (tokenStore != null) {
+            run {
                 val session = createClientPlugin("GymVipSession") {
                     onRequest { request, _ ->
                         val target = request.url.build()
+                        val expectedAccount = request.attributes.getOrNull(expectedAccountId)
                         val path = target.encodedPath
-                        val publicRead = request.method == io.ktor.http.HttpMethod.Get &&
-                            (path.startsWith("/api/v1/public/") ||
+                        val publicRead = path.startsWith("/api/v1/public/") || request.method == io.ktor.http.HttpMethod.Get &&
+                            (path == "/api/v1/legal/documents" ||
                                 (path == "/api/v1/group-promotions" && target.parameters["onlyActive"] != "false") ||
                                 (path.startsWith("/api/v1/gyms/") && path.endsWith("/reviews")))
-                        if (!publicRead && isAuthorizedOrigin(target, baseUrl)) {
-                            tokenStore.getAccessToken()?.let { token ->
+                        if (expectedAccount != null) {
+                            // La cuenta puede cambiar mientras la petición espera obtener el token.
+                            // Fijar el token de esta petición antes de salir del interceptor evita
+                            // que una operación retenida de A termine autenticada como B.
+                            if (tokenStore == null || !isAuthorizedOrigin(target, baseUrl) ||
+                                tokenStore.getAccountId() != expectedAccount) {
+                                throw AppError.Unauthorized("La cuenta activa cambió; los cambios siguen pendientes.")
+                            }
+                            val token = tokenStore.getAccessToken()
+                            if (token.isNullOrBlank() || tokenStore.getAccountId() != expectedAccount) {
+                                throw AppError.Unauthorized("La cuenta activa cambió; los cambios siguen pendientes.")
+                            }
+                            request.bearerAuth(token)
+                        } else if (!publicRead && isAuthorizedOrigin(target, baseUrl)) {
+                            tokenStore?.getAccessToken()?.let { token ->
                                 if (token.isNotBlank()) {
                                     request.bearerAuth(token)
                                 }
@@ -103,7 +120,13 @@ object GymVipHttpClient {
             val perfPlugin = createClientPlugin("GymVipPerfTracking") {
                 val traceKey = io.ktor.util.AttributeKey<com.gymvip.mobile.telemetry.NetworkTraceHandle>("GymVipNetworkTrace")
                 onRequest { request, _ ->
-                    val url = request.url.build().toString()
+                    // Capabilities and search parameters must never become telemetry identifiers.
+                    val target = request.url.build()
+                    val path = target.encodedPath
+                        .replace(Regex("(/public/company-requests/)[^/]+"), "$1{trackingCode}")
+                        .replace(Regex("(/orders/pickup/)[^/]+"), "$1{ticket}")
+                    val url = "${target.protocol.name}://${target.host}" +
+                        (if (target.port == target.protocol.defaultPort) "" else ":${target.port}") + path
                     val method = request.method.value
                     val trace = com.gymvip.mobile.telemetry.GlobalNetworkTracker.startTrace(url, method)
                     request.attributes.put(traceKey, trace)
@@ -139,7 +162,9 @@ object GymVipHttpClient {
      */
     suspend fun parseResponseError(response: HttpResponse): AppError {
         val status = response.status
-        val body = try { response.bodyAsText() } catch (_: Exception) { "" }
+        val body = try { response.bodyAsText() }
+        catch (e: CancellationException) { throw e }
+        catch (_: Exception) { "" }
 
         val problem = runCatching { kotlinx.serialization.json.Json.parseToJsonElement(body) as? kotlinx.serialization.json.JsonObject }.getOrNull()
         val message = (problem?.get("message") as? kotlinx.serialization.json.JsonPrimitive)

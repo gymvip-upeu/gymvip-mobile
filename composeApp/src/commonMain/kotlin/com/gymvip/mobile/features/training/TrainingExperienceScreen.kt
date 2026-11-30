@@ -62,6 +62,7 @@ import com.gymvip.mobile.features.exercises.ExerciseCatalogItem
 import com.gymvip.mobile.features.exercises.ExerciseCatalogRepository
 import com.gymvip.mobile.features.exercises.ExerciseMedia
 import com.gymvip.mobile.features.exercises.exerciseIdForRoutineName
+import com.gymvip.mobile.features.exercises.findRoutineExercise
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -114,7 +115,7 @@ fun TrainingExperienceScreen(
         repository.fetchRoutines(accountId)
             .onSuccess { routines = it }
             .onFailure { statusMessage = it.message ?: "No hay conexión. Las rutinas guardadas se mostrarán si están disponibles." }
-        runCatching { exerciseRepository.loadCatalog() }.onSuccess { exercises = it }
+        runCatching { exerciseRepository.loadCatalog(accountId) }.onSuccess { exercises = it }
         loading = false
     }
 
@@ -226,8 +227,7 @@ fun TrainingExperienceScreen(
                     LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
                 }
                 val catalogExercise = remember(exercises, currentItem.exerciseName, currentItem.exerciseId) {
-                    val id = currentItem.exerciseId.takeIf { it.startsWith("catalog:") }?.removePrefix("catalog:") ?: exerciseIdForRoutineName(currentItem.exerciseName)
-                    exercises.firstOrNull { it.id == id }
+                    findRoutineExercise(exercises, currentItem.exerciseId, currentItem.exerciseName)
                 }
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -420,8 +420,7 @@ private fun TrainingActionCard(title: String, detail: String, icon: androidx.com
 private fun RoutineFeatureCard(routine: WorkoutRoutineDto, exercises: List<ExerciseCatalogItem>, enabled: Boolean, onStart: () -> Unit) {
     val featured = remember(exercises, routine.items) {
         routine.items.take(5).mapNotNull { item ->
-            val id = item.exerciseId.takeIf { it.startsWith("catalog:") }?.removePrefix("catalog:") ?: exerciseIdForRoutineName(item.exerciseName)
-            exercises.firstOrNull { it.id == id }
+            findRoutineExercise(exercises, item.exerciseId, item.exerciseName)
         }
     }
     Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {

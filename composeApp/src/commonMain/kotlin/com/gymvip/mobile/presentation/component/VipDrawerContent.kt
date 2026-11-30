@@ -46,6 +46,10 @@ fun VipDrawerContent(
     preferredBranchName: String,
     isClient: Boolean,
     isStaff: Boolean,
+    canBrowseCatalog: Boolean = true,
+    canViewClasses: Boolean = false,
+    canViewExerciseLibrary: Boolean = false,
+    onCommercialChanges: (() -> Unit)? = null,
     currentDestination: NavDestination,
     currentTab: MainTab,
     onSelectTab: (MainTab) -> Unit,
@@ -139,7 +143,7 @@ fun VipDrawerContent(
                 DrawerNavItem(label = "Mi Bitácora", icon = Icons.Outlined.CalendarMonth,
                     selected = currentDestination == NavDestination.Journal,
                     onClick = { onNavigate(NavDestination.Journal); onCloseDrawer() })
-                DrawerNavItem(label = "Calculadoras y mi semana", icon = Icons.Outlined.FitnessCenter,
+                DrawerNavItem(label = "Perfil Físico y Plan", icon = Icons.Outlined.FitnessCenter,
                     selected = currentDestination == NavDestination.WellnessPlanner,
                     onClick = { onNavigate(NavDestination.WellnessPlanner); onCloseDrawer() })
 
@@ -152,8 +156,17 @@ fun VipDrawerContent(
                 )
             }
 
-            if (!isStaff || isClient) {
-                DrawerSectionHeader("TIENDA")
+            if (isStaff && (canViewClasses || canViewExerciseLibrary)) {
+                DrawerSectionHeader("ENTRENAMIENTO DE SEDE")
+                DrawerNavItem(
+                    label = "Clases y ejercicios",
+                    icon = Icons.Outlined.FitnessCenter,
+                    selected = currentDestination is NavDestination.Main && currentTab == MainTab.TRAINING,
+                    onClick = { onSelectTab(MainTab.TRAINING); onCloseDrawer() }
+                )
+            }
+            if (canBrowseCatalog && (!isStaff || isClient)) {
+                DrawerSectionHeader("CATÁLOGO")
                 DrawerNavItem(
                     label = "Catálogo y favoritos",
                     icon = Icons.Outlined.ShoppingBag,
@@ -168,10 +181,10 @@ fun VipDrawerContent(
                         onClick = { onNavigate(NavDestination.Cart); onCloseDrawer() }
                     )
                 }
-            } else {
-                DrawerSectionHeader("OPERACIONES STAFF")
+            } else if (canBrowseCatalog) {
+                DrawerSectionHeader("OPERACIÓN DE SEDE")
                 DrawerNavItem(
-                    label = "Catálogo y stock",
+                    label = "Consultar catálogo",
                     icon = Icons.Outlined.ShoppingBag,
                     selected = currentDestination is NavDestination.Main && currentTab == MainTab.CATALOG,
                     onClick = { onSelectTab(MainTab.CATALOG); onCloseDrawer() }
@@ -191,12 +204,16 @@ fun VipDrawerContent(
                 selected = currentDestination == NavDestination.Faq,
                 onClick = { onNavigate(NavDestination.Faq); onCloseDrawer() }
             )
-            DrawerNavItem(
-                label = "Sincronizar información",
-                icon = Icons.Outlined.Sync,
-                selected = false,
-                onClick = { onSyncData(); onCloseDrawer() }
-            )
+
+            onCommercialChanges?.let { open ->
+                DrawerSectionHeader("MI EMPRESA")
+                DrawerNavItem(
+                    label = "Condiciones de mi empresa",
+                    icon = Icons.Outlined.Badge,
+                    selected = currentDestination == NavDestination.CommercialChanges,
+                    onClick = { open(); onCloseDrawer() }
+                )
+            }
 
             DrawerSectionHeader("MI CUENTA")
             DrawerNavItem(
@@ -206,16 +223,16 @@ fun VipDrawerContent(
                 onClick = { onSelectTab(MainTab.PROFILE); onCloseDrawer() }
             )
             DrawerNavItem(
-                label = "Preferencias y guías",
-                icon = Icons.Outlined.Tune,
-                selected = currentDestination == NavDestination.Preferences,
-                onClick = { onNavigate(NavDestination.Preferences); onCloseDrawer() }
-            )
-            DrawerNavItem(
-                label = "Configuración y seguridad",
+                label = "Ajustes",
                 icon = Icons.Outlined.Settings,
                 selected = currentDestination == NavDestination.Settings,
                 onClick = { onNavigate(NavDestination.Settings); onCloseDrawer() }
+            )
+            DrawerNavItem(
+                label = "Sincronizar información",
+                icon = Icons.Outlined.Sync,
+                selected = false,
+                onClick = { onSyncData(); onCloseDrawer() }
             )
             DrawerNavItem(
                 label = "Cerrar sesión",

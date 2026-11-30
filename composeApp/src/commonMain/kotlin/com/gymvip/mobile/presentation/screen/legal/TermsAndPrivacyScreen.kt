@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.gymvip.mobile.domain.model.CURRENT_TERMS_VERSION
 import com.gymvip.mobile.domain.repository.LegalConsentRepository
 import kotlinx.coroutines.launch
 import com.gymvip.mobile.presentation.theme.accentForeground
@@ -92,7 +93,7 @@ fun TermsAndPrivacyScreen(
         }
 
         Spacer(modifier = Modifier.height(16.dp))
-
+        Text("Versión " + CURRENT_TERMS_VERSION, style = MaterialTheme.typography.bodySmall)
         Text(
             text = "CONSENTIMIENTOS OBLIGATORIOS (USO ESENCIAL DEL SERVICIO)",
             style = MaterialTheme.typography.labelSmall,
@@ -119,7 +120,8 @@ fun TermsAndPrivacyScreen(
                     text = "GYM VIP ofrece esta aplicación como canal oficial de consulta para socios activos e inscritos. " +
                             "El código QR generado en la aplicación constituye un identificador dinámico personal e intransferible " +
                             "para verificación en el mostrador de recepción y no garantiza acceso físico por sí mismo. " +
-                            "Todo pago, renovación y cancelación de contratos se procesa exclusivamente en forma presencial en las instalaciones autorizadas.",
+                            "Los pagos se realizan mediante los canales habilitados por el gimnasio. Un pago digital se confirma después de su validación en el servidor. " +
+                            "Las empresas afiliadas reciben los reajustes comerciales con su motivo, versión y vigencia propuesta. Su administrador puede aceptar las condiciones o enviar una consulta antes de su aplicación. Los reajustes no alteran cobros anteriores.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

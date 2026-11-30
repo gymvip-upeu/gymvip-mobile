@@ -2,11 +2,13 @@ package com.gymvip.mobile.presentation.component
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -34,7 +36,8 @@ fun VipTopAppBar(
     isSyncing: Boolean = false,
     profileAvatarSeed: String? = null,
     onOpenProfile: (() -> Unit)? = null,
-    onClose: (() -> Unit)? = null
+    onClose: (() -> Unit)? = null,
+    unreadCount: Int? = 0
 ) {
     val colors = MaterialTheme.colorScheme
     val containerColor = if (LocalGymVipSystemTheme.current) colors.surfaceContainerLowest else colors.surface
@@ -51,15 +54,8 @@ fun VipTopAppBar(
                 }
             }
         },
-        title = {
-            Text(title, style = MaterialTheme.typography.titleLarge)
-        },
+        title = { Text(title, style = MaterialTheme.typography.titleLarge) },
         actions = {
-            if (onOpenInbox != null) {
-                IconButton(onClick = onOpenInbox, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Outlined.Notifications, contentDescription = "Notificaciones y avisos", tint = colors.onSurface)
-                }
-            }
             if (onSyncClick != null) {
                 IconButton(onClick = onSyncClick, modifier = Modifier.size(48.dp)) {
                     if (isSyncing) {
@@ -69,17 +65,35 @@ fun VipTopAppBar(
                             strokeWidth = 2.dp
                         )
                     } else {
-                        Icon(
-                            imageVector = Icons.Outlined.Sync,
-                            contentDescription = "Sincronizar datos",
-                            tint = colors.onSurface
-                        )
+                        Icon(Icons.Outlined.Sync, contentDescription = "Sincronizar datos", tint = colors.onSurface)
                     }
                 }
             }
             if (onOpenSettings != null) {
                 IconButton(onClick = onOpenSettings, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Outlined.Settings, contentDescription = "Ajustes", tint = colors.onSurface)
+                }
+            }
+            if (onOpenInbox != null) {
+                IconButton(
+                    onClick = onOpenInbox,
+                    modifier = Modifier.size(48.dp).semantics {
+                        contentDescription = when {
+                            unreadCount == null -> "Abrir avisos; no se pudo verificar cuántos están sin leer"
+                            unreadCount > 0 -> "Abrir avisos; $unreadCount sin leer"
+                            else -> "Abrir avisos"
+                        }
+                    }
+                ) {
+                    BadgedBox(badge = {
+                        if (unreadCount == null || unreadCount > 0) {
+                            Badge(containerColor = colors.error, contentColor = colors.onError) {
+                                if (unreadCount != null) Text(if (unreadCount > 99) "99+" else unreadCount.toString())
+                            }
+                        }
+                    }) {
+                        Icon(Icons.Outlined.Notifications, contentDescription = null, tint = colors.onSurface)
+                    }
                 }
             }
             if (onOpenProfile != null && profileAvatarSeed != null) {

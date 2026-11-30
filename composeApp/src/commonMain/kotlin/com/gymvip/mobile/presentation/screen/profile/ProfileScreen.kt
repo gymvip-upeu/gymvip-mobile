@@ -65,6 +65,7 @@ fun ProfileScreen(
     viewModel: ProfileViewModel,
     userRoles: List<String> = emptyList(),
     onNavigateAdminScanner: () -> Unit = {},
+    onEditProfile: (() -> Unit)? = null,
     onAvatarSeedChanged: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -235,6 +236,17 @@ fun ProfileScreen(
                 }
                 ProfileDataRow("Teléfono de contacto:", profile?.phone?.takeIf { it.isNotBlank() } ?: "No registrado")
                 ProfileDataRow("Última sincronización:", formatSyncDate(profile?.lastSyncedAt))
+                if (onEditProfile != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = onEditProfile,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Editar mis datos y teléfono")
+                    }
+                }
             }
         }
 
@@ -267,7 +279,7 @@ fun ProfileScreen(
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        // Sección Colapsable: Detalles Técnicos y Soporte
+        if (com.gymvip.mobile.domain.model.AccountCapabilities(roles).canViewTechnicalDiagnostics) {
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
@@ -300,12 +312,12 @@ fun ProfileScreen(
                 AnimatedVisibility(visible = showTechnicalDetails) {
                     Column(modifier = Modifier.padding(top = 12.dp)) {
                         ProfileDataRow("Identificador de cuenta (UUID):", profile?.accountId?.takeIf { it.isNotBlank() } ?: "No disponible")
-                        ProfileDataRow("Versión de aplicación:", "GYM VIP Móvil v1.1.1 (Build 3)")
-                        ProfileDataRow("Entorno de servidor:", "Producción Oficial (Render Cloud HTTPS)")
+                        ProfileDataRow("Versión de aplicación:", com.gymvip.mobile.util.installedAppVersionLabel)
                         ProfileDataRow("Zona horaria oficial:", "America/Lima (UTC-5)")
                     }
                 }
             }
+        }
         }
 
         Spacer(modifier = Modifier.height(20.dp))

@@ -16,7 +16,10 @@ data class MemberProfile(
     val phone: String?,
     val status: AccountStatus,
     val lastSyncedAt: String,
-    val roles: List<String> = emptyList()
+    val roles: List<String> = emptyList(),
+    val permissions: List<String>? = null,
+    val organizationId: String? = null,
+    val branchId: String? = null
 ) {
     val fullName: String get() = "$firstName $lastName"
 }

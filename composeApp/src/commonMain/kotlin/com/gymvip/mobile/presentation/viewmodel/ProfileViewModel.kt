@@ -1,9 +1,9 @@
 package com.gymvip.mobile.presentation.viewmodel
 
 import com.gymvip.mobile.domain.model.MemberProfile
-import com.gymvip.mobile.domain.repository.MemberRepository
 import com.gymvip.mobile.domain.model.isValidContactPhone
 import com.gymvip.mobile.domain.model.isValidPersonName
+import com.gymvip.mobile.domain.repository.MemberRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,20 +25,24 @@ data class ProfileUiState(
 class ProfileViewModel(
     private val memberRepository: MemberRepository,
     private val accountId: String,
-    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
+    private val isStaff: Boolean = false,
+    initialProfile: MemberProfile? = null
 ) {
-    private val _uiState = MutableStateFlow(ProfileUiState())
+    private val _uiState = MutableStateFlow(ProfileUiState(profile = initialProfile))
     val uiState: StateFlow<ProfileUiState> = _uiState.asStateFlow()
 
     init {
-        memberRepository.observeProfile(accountId).onEach { prof ->
-            _uiState.value = _uiState.value.copy(profile = prof)
-        }.launchIn(scope)
-
-        refresh()
+        if (!isStaff) {
+            memberRepository.observeProfile(accountId).onEach { profile ->
+                _uiState.value = _uiState.value.copy(profile = profile)
+            }.launchIn(scope)
+            refresh()
+        }
     }
 
     fun refresh() {
+        if (isStaff) return
         scope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
             memberRepository.refreshProfile(accountId)
@@ -47,6 +51,10 @@ class ProfileViewModel(
     }
 
     fun saveProfile(firstName: String, lastName: String, phone: String, onSaved: () -> Unit) {
+        if (isStaff) {
+            _uiState.value = _uiState.value.copy(errorMessage = "Actualiza tus datos de personal desde Mi perfil en el portal web.")
+            return
+        }
         if (!isValidPersonName(firstName) || !isValidPersonName(lastName) || !isValidContactPhone(phone)) {
             _uiState.value = _uiState.value.copy(errorMessage = "Revisa los nombres y el teléfono antes de guardar.")
             return
@@ -55,13 +63,15 @@ class ProfileViewModel(
             _uiState.value = _uiState.value.copy(isSaving = true, errorMessage = null)
             val result = memberRepository.updateOwnProfile(accountId, firstName.trim(), lastName.trim(), phone.trim())
             result.fold(
-                onSuccess = {
-                    _uiState.value = _uiState.value.copy(isSaving = false, profile = it)
+                onSuccess = { profile ->
+                    _uiState.value = _uiState.value.copy(isSaving = false, profile = profile)
                     onSaved()
                 },
-                onFailure = {
-                    _uiState.value = _uiState.value.copy(isSaving = false,
-                        errorMessage = it.message ?: "No se pudieron guardar los cambios.")
+                onFailure = { error ->
+                    _uiState.value = _uiState.value.copy(
+                        isSaving = false,
+                        errorMessage = error.message ?: "No se pudieron guardar los cambios."
+                    )
                 }
             )
         }

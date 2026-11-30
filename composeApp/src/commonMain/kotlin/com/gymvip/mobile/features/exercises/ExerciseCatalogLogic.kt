@@ -64,6 +64,12 @@ val routineExerciseEquivalences: Map<String, String> = mapOf(
 fun exerciseIdForRoutineName(name: String): String? =
     routineExerciseEquivalences[normalizeExerciseText(name)]
 
+/** Match published server IDs first; names only support older routines lacking an ID. */
+fun findRoutineExercise(exercises: List<ExerciseCatalogItem>, exerciseId: String?, exerciseName: String): ExerciseCatalogItem? =
+    exercises.firstOrNull { it.id == exerciseId?.removePrefix("catalog:") }
+        ?: exerciseIdForRoutineName(exerciseName)?.let { id -> exercises.firstOrNull { it.id == id } }
+        ?: exercises.firstOrNull { normalizeExerciseText(it.nameEs) == normalizeExerciseText(exerciseName) }
+
 internal fun toggleFavoriteId(currentIds: Set<String>, exerciseId: String): Set<String> =
     if (exerciseId in currentIds) currentIds - exerciseId else currentIds + exerciseId
 

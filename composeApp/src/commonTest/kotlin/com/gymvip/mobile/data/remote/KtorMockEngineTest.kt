@@ -15,6 +15,7 @@ import com.gymvip.mobile.domain.error.AppError
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.get
+import io.ktor.client.request.request
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -28,6 +29,18 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class KtorMockEngineTest {
+    @Test fun publicFormsAndLegalDocumentsDoNotSendAnExpiredSession() = runTest {
+        val client = GymVipHttpClient.create(engine = MockEngine { call ->
+            assertNull(call.headers[HttpHeaders.Authorization])
+            respond("[]", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+        }, tokenStore = FakeTestTokenStore("expired-secret-token"), enableLogging = false)
+        try {
+            client.get("${GymVipHttpClient.baseUrl}/api/v1/legal/documents")
+            client.request("${GymVipHttpClient.baseUrl}/api/v1/public/company-requests") {
+                method = io.ktor.http.HttpMethod.Post
+            }
+        } finally { client.close() }
+    }
 
     private val jsonHeaders = headersOf(HttpHeaders.ContentType, "application/json")
 
