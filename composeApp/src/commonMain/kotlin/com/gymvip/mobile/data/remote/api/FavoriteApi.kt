@@ -24,7 +24,7 @@ class FavoriteApi(
 ) {
     private val explicitBaseUrl: String? = baseUrl
     private val baseUrl: String get() = explicitBaseUrl ?: GymVipHttpClient.baseUrl
-    suspend fun getFavorites(): Result<List<FavoriteResponseDto>> = runCatching {
+    suspend fun getFavorites(): Result<List<FavoriteResponseDto>> = GymVipHttpClient.safeApiCall {
         val response = client.get("$baseUrl/api/v1/member-app/favorites")
         if (response.status == HttpStatusCode.OK) {
             response.body<List<FavoriteResponseDto>>()
@@ -33,7 +33,7 @@ class FavoriteApi(
         }
     }
 
-    suspend fun getFavoriteById(id: String): Result<FavoriteResponseDto> = runCatching {
+    suspend fun getFavoriteById(id: String): Result<FavoriteResponseDto> = GymVipHttpClient.safeApiCall {
         val response = client.get("$baseUrl/api/v1/member-app/favorites/$id")
         if (response.status == HttpStatusCode.OK) {
             response.body<FavoriteResponseDto>()
@@ -42,7 +42,7 @@ class FavoriteApi(
         }
     }
 
-    suspend fun addFavorite(request: FavoriteRequestDto): Result<FavoriteResponseDto> = runCatching {
+    suspend fun addFavorite(request: FavoriteRequestDto, accountId: String? = null): Result<FavoriteResponseDto> = GymVipHttpClient.safeApiCall {
         // Enviar notas y títulos compatibles con el backend
         val bodyPayload = if (request.notes.isBlank() && request.personalNote.isNotBlank()) {
             request.copy(notes = request.personalNote)
@@ -50,6 +50,7 @@ class FavoriteApi(
             request
         }
         val response = client.post("$baseUrl/api/v1/member-app/favorites") {
+            accountId?.let { attributes.put(GymVipHttpClient.expectedAccountId, it) }
             contentType(ContentType.Application.Json)
             setBody(bodyPayload)
         }
@@ -60,13 +61,14 @@ class FavoriteApi(
         }
     }
 
-    suspend fun updateNote(id: String, request: FavoriteUpdateNoteDto): Result<FavoriteResponseDto> = runCatching {
+    suspend fun updateNote(id: String, request: FavoriteUpdateNoteDto, accountId: String? = null): Result<FavoriteResponseDto> = GymVipHttpClient.safeApiCall {
         val bodyPayload = if (request.notes.isBlank() && request.personalNote.isNotBlank()) {
             request.copy(notes = request.personalNote)
         } else {
             request
         }
         val response = client.put("$baseUrl/api/v1/member-app/favorites/$id") {
+            accountId?.let { attributes.put(GymVipHttpClient.expectedAccountId, it) }
             contentType(ContentType.Application.Json)
             setBody(bodyPayload)
         }
@@ -77,8 +79,10 @@ class FavoriteApi(
         }
     }
 
-    suspend fun deleteFavorite(id: String): Result<Unit> = runCatching {
-        val response = client.delete("$baseUrl/api/v1/member-app/favorites/$id")
+    suspend fun deleteFavorite(id: String, accountId: String? = null): Result<Unit> = GymVipHttpClient.safeApiCall {
+        val response = client.delete("$baseUrl/api/v1/member-app/favorites/$id") {
+            accountId?.let { attributes.put(GymVipHttpClient.expectedAccountId, it) }
+        }
         if (response.status != HttpStatusCode.OK && response.status != HttpStatusCode.NoContent) {
             throw GymVipHttpClient.parseResponseError(response)
         }
