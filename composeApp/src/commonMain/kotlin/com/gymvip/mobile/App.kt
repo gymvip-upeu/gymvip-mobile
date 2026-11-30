@@ -29,6 +29,7 @@ import com.gymvip.mobile.presentation.component.VipNavigationBar
 import com.gymvip.mobile.presentation.component.VipTopAppBar
 import com.gymvip.mobile.presentation.navigation.AppBackHandler
 import com.gymvip.mobile.presentation.navigation.MainTab
+import com.gymvip.mobile.presentation.navigation.mainTabs
 import com.gymvip.mobile.presentation.navigation.NavDestination
 import com.gymvip.mobile.presentation.screen.auth.ActivationScreen
 import com.gymvip.mobile.presentation.screen.auth.LoginScreen
@@ -184,7 +185,8 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
 
         val parentDestination = when (val destination = currentDestination) {
             NavDestination.Settings -> NavDestination.Main(MainTab.PROFILE)
-            NavDestination.Faq, NavDestination.Services, NavDestination.MemberCheckInScanner,
+            NavDestination.Faq -> NavDestination.Settings
+            NavDestination.Services, NavDestination.MemberCheckInScanner,
             NavDestination.ClassReservations -> NavDestination.Main(MainTab.HOME)
             NavDestination.GymExplorer -> if (authState.isAuthenticated) NavDestination.Main(MainTab.HOME) else NavDestination.Login
             NavDestination.MemberSignup -> NavDestination.Login
@@ -514,7 +516,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                 FaqScreen(
                     getFaqsUseCase = AppContainer.getFaqsUseCase,
                     receptionWhatsAppNumber = AppContainer.configRepository.receptionWhatsAppNumber,
-                    onBack = { currentDestination = NavDestination.Main(MainTab.HOME) }
+                    onBack = { currentDestination = NavDestination.Settings }
                 )
             }
 
@@ -533,6 +535,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                     onAccountSecurity = { currentDestination = NavDestination.AccountSecurity },
                     onPermissions = { currentDestination = NavDestination.Permissions },
                     onAppearance = { currentDestination = NavDestination.Preferences },
+                    onFaq = { currentDestination = NavDestination.Faq },
                     onTermsAndPrivacy = { currentDestination = NavDestination.TermsAndPrivacy() },
                     onLogout = authViewModel::logout,
                     onCommercialChanges = if (com.gymvip.mobile.domain.model.AccountCapabilities(
@@ -604,6 +607,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
             is NavDestination.Preferences -> {
                 PreferencesScreen(
                     viewModel = preferencesViewModel,
+                    canViewTechnicalDiagnostics = com.gymvip.mobile.domain.model.AccountCapabilities(authState.authenticatedProfile?.roles.orEmpty()).canViewTechnicalDiagnostics,
                     onBack = { currentDestination = NavDestination.Settings }
                 )
             }
@@ -627,12 +631,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                 val isClient = capabilities.isClient
                 val isStaff = !isClient
                 val isExecutive = userRoles.any { it == "ADMIN" || it == "SUPER_ADMIN" || it == "ADMIN_EMPRESA" || it == "GERENTE" || it == "GERENTE_GENERAL" || it == "GERENTE_SEDE" }
-                val visibleTabs = when {
-                    isClient -> listOf(MainTab.HOME, MainTab.MEMBERSHIP, MainTab.TRAINING, MainTab.CATALOG, MainTab.PROFILE)
-                        .filter { it != MainTab.CATALOG || capabilities.canBrowseCatalog }
-                    !capabilities.canBrowseCatalog -> listOf(MainTab.HOME, MainTab.PROFILE)
-                    else -> listOf(MainTab.HOME, MainTab.CATALOG, MainTab.INBOX, MainTab.PROFILE)
-                }
+                val visibleTabs = capabilities.mainTabs()
 
                 LaunchedEffect(preferencesState.showGuides, authState.isAuthenticated) {
                     if (authState.isAuthenticated) {
@@ -703,6 +702,8 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                             isClient = isClient,
                             isStaff = isStaff,
                             canBrowseCatalog = capabilities.canBrowseCatalog,
+                            canViewClasses = capabilities.canViewClasses,
+                            canViewExerciseLibrary = capabilities.canViewExerciseLibrary,
                             onCommercialChanges = if (capabilities.canReviewCommercialChanges) {
                                 { currentDestination = NavDestination.CommercialChanges }
                             } else null,
@@ -728,7 +729,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                                     MainTab.HOME -> "GYM VIP"
                                     MainTab.MEMBERSHIP -> "Membresía"
                                     MainTab.TRAINING -> "Entrenamiento"
-                                    MainTab.CATALOG -> "Tienda y Planes"
+                                    MainTab.CATALOG -> if (isClient) "Tienda y Planes" else "Consulta de catálogo"
                                     MainTab.INBOX -> "Avisos"
                                     MainTab.PROFILE -> "Mi Perfil"
                                 },
@@ -786,6 +787,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                                     userRoles = userRoles,
                                     preferredBranchName = preferencesState.preferredBranchName,
                                     canBrowseCatalog = capabilities.canBrowseCatalog,
+                                    canViewStaffTraining = capabilities.canViewClasses || capabilities.canViewExerciseLibrary,
                                     onCommercialChanges = if (capabilities.canReviewCommercialChanges) {
                                         { currentDestination = NavDestination.CommercialChanges }
                                     } else null,
@@ -802,7 +804,11 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                                     viewModel = membershipViewModel,
                                     userRoles = userRoles
                                 )
-                                MainTab.TRAINING -> if (!isStaff) TrainingExperienceScreen(
+                                MainTab.TRAINING -> if (isStaff) com.gymvip.mobile.features.training.StaffTrainingScreen(
+                                    capabilities = capabilities,
+                                    onOpenExercises = { currentDestination = NavDestination.ExerciseCatalog },
+                                    onOpenClasses = { currentDestination = NavDestination.ClassReservations }
+                                ) else TrainingExperienceScreen(
                                     accountId = accountId,
                                     repository = AppContainer.enterpriseTrainingRepository,
                                     exerciseRepository = AppContainer.exerciseCatalogRepository,

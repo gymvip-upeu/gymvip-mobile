@@ -85,6 +85,7 @@ internal fun SettingsScreen(
     onAccountSecurity: () -> Unit,
     onPermissions: () -> Unit,
     onAppearance: () -> Unit,
+    onFaq: () -> Unit,
     onTermsAndPrivacy: () -> Unit,
     onLogout: () -> Unit,
     onCommercialChanges: (() -> Unit)? = null
@@ -101,12 +102,14 @@ internal fun SettingsScreen(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             SettingsRow("Permisos de la aplicación", Icons.Outlined.Security, onPermissions)
         }
-        SettingsSection("Apariencia") {
-            SettingsRow("Tema de la aplicación", Icons.Outlined.Palette, onAppearance)
+        SettingsSection("Preferencias") {
+            SettingsRow("Apariencia, accesibilidad y guías", Icons.Outlined.Palette, onAppearance)
         }
         val scope = rememberCoroutineScope()
         var resetHelpFeedback by remember { mutableStateOf<String?>(null) }
         SettingsSection("Ayuda y tutoriales") {
+            SettingsRow("Preguntas frecuentes", Icons.AutoMirrored.Outlined.HelpOutline, onFaq)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             if (!canEditProfile) {
                 SettingsRow("Ayuda con el sistema", Icons.AutoMirrored.Outlined.HelpOutline) {
                     runCatching { links.openUri("https://gymvip-frontend.vercel.app/soporte") }
@@ -183,6 +186,8 @@ internal fun SettingsScreen(
             }
         }
         SettingsSection("Notificaciones y versión") {
+            Text("GYM VIP · ${com.gymvip.mobile.util.installedAppVersionLabel}",
+                style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(16.dp))
             if (canEditProfile) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),

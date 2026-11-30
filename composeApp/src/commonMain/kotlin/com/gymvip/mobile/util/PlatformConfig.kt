@@ -7,3 +7,9 @@ package com.gymvip.mobile.util
  */
 expect val isDevelopmentBuild: Boolean
 expect val installedAndroidVersionCode: Int?
+expect val installedAppVersionName: String?
+
+val installedAppVersionLabel: String
+    get() = installedAppVersionName?.let { version ->
+        installedAndroidVersionCode?.let { "$version ($it)" } ?: version
+    } ?: "Versión de escritorio"

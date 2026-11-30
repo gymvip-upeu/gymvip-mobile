@@ -4,6 +4,13 @@ package com.gymvip.mobile.domain.model
 data class AccountCapabilities(val roles: List<String>, val permissions: List<String>? = null) {
     private val normalized = roles.normalizedAccountRoles().toSet()
     val isClient = "CLIENTE" in normalized
+    val canViewTechnicalDiagnostics = "SUPER_ADMIN" in normalized
+    // Platform accounts need an explicit tenant selection, which mobile does not provide.
+    private val hasOperationalScope = normalized.none { it in setOf("SUPER_ADMIN", "SOPORTE_PLATAFORMA") }
+    val canViewExerciseLibrary = isClient || (hasOperationalScope && permissions?.contains("training.routines.read") == true)
+    val canViewClasses = isClient || (hasOperationalScope && permissions?.any {
+        it in setOf("training.classes.reserve", "training.classes.roster", "training.classes.manage")
+    } == true)
     val canReviewCommercialChanges = !isClient && normalized.any { it == "ADMIN_EMPRESA" || it == "ADMIN" }
     val canBrowseCatalog = if (isClient) true else if (permissions != null) {
         "inventory.read" in permissions || "supplements.stock.read" in permissions

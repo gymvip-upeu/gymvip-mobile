@@ -56,6 +56,7 @@ import kotlinx.datetime.toLocalDateTime
 @Composable
 fun PreferencesScreen(
     viewModel: PreferencesViewModel,
+    canViewTechnicalDiagnostics: Boolean = false,
     onBack: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -347,7 +348,7 @@ fun PreferencesScreen(
         // ==========================================
         // 4. SERVIDOR API (SOLO DESARROLLO)
         // ==========================================
-        if (isDevelopmentBuild) {
+        if (isDevelopmentBuild && canViewTechnicalDiagnostics) {
             Spacer(modifier = Modifier.height(20.dp))
             Text(
                 text = "ENTORNO / SERVIDOR API (Desarrollo)",
