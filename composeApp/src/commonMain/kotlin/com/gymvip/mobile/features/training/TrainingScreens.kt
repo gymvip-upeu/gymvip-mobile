@@ -13,6 +13,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.Canvas
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -51,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.geometry.Offset
 import com.gymvip.mobile.presentation.component.GuideHint
 import kotlinx.serialization.Serializable
 import kotlinx.coroutines.delay
@@ -70,7 +72,8 @@ internal data class ActiveWorkoutDraft(
     val sets: Map<String, SetDraft>,
     val elapsedSeconds: Int,
     val restSeconds: Int,
-    val paused: Boolean
+    val paused: Boolean,
+    val currentExerciseIndex: Int = 0
 )
 
 @Composable
@@ -458,30 +461,47 @@ fun TrainingProgressScreen(
             } else {
                 Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Resumen real de entrenamientos", fontWeight = FontWeight.Bold)
-                        Text("Sesiones completadas: ${summary.totalSessions}")
-                        Text("Volumen acumulado: ${summary.totalVolumeKg} kg")
+                        Text("Tu progreso", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text("Datos registrados en tus sesiones", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            ProgressMetric("Sesiones", summary.totalSessions.toString(), Modifier.weight(1f))
+                            ProgressMetric("Volumen total", "${summary.totalVolumeKg.toLong()} kg", Modifier.weight(1f))
+                        }
                         if (pendingSync > 0) {
-                            Text("Pendientes de sincronizar: $pendingSync", color = MaterialTheme.colorScheme.primary)
-                            Button(onClick = { scope.launch { reload() } }) { Text("Sincronizar ahora") }
+                            Text("$pendingSync ${if (pendingSync == 1) "sesión pendiente" else "sesiones pendientes"} de sincronizar", color = MaterialTheme.colorScheme.primary)
+                            OutlinedButton(onClick = { scope.launch { reload() } }) { Text("Sincronizar ahora") }
                         }
                     }
                 }
 
+                if (summary.recentSessions.isNotEmpty()) {
+                    Text("Volumen por sesión", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    SessionVolumeChart(summary.recentSessions.take(7).reversed())
+                    Text("Últimas ${summary.recentSessions.take(7).size} sesiones · kg levantados", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+
                 if (summary.personalRecords.isNotEmpty()) {
-                    Text("Récords personales registrados", fontWeight = FontWeight.Bold)
+                    Text("Récords personales", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     summary.personalRecords.forEach { pr ->
                         Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                            Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(pr.exerciseName, fontWeight = FontWeight.SemiBold)
-                                Text("${pr.maxWeightKg} kg • ${pr.maxReps} reps")
+                            Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(pr.exerciseName, fontWeight = FontWeight.SemiBold)
+                                    Text("Máximas repeticiones: ${pr.maxReps}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Text("${pr.maxWeightKg} kg", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
                 }
 
                 if (summary.recentSessions.isEmpty()) {
-                    Text("Aún no registraste sesiones. Completa una rutina desde Entreno para ver tu evolución real aquí.")
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Tu evolución empieza con la primera sesión", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Completa una rutina desde Entreno. Aquí aparecerán solo tus sesiones y marcas guardadas; no mostramos datos de ejemplo.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 } else {
                     Text("Historial reciente", fontWeight = FontWeight.Bold)
                     summary.recentSessions.forEach { s ->
@@ -492,6 +512,41 @@ fun TrainingProgressScreen(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProgressMetric(label: String, value: String, modifier: Modifier = Modifier) {
+    Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+@Composable
+private fun SessionVolumeChart(sessions: List<WorkoutSessionSummaryDto>) {
+    val barColor = MaterialTheme.colorScheme.primary
+    val trackColor = MaterialTheme.colorScheme.outlineVariant
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(128.dp)) {
+                drawLine(trackColor, Offset(0f, size.height - 8.dp.toPx()), Offset(size.width, size.height - 8.dp.toPx()), 2.dp.toPx())
+                val maxValue = sessions.maxOfOrNull { it.totalVolumeKg }?.coerceAtLeast(1.0) ?: 1.0
+                val slot = size.width / sessions.size.coerceAtLeast(1)
+                sessions.forEachIndexed { index, session ->
+                    val barHeight = ((session.totalVolumeKg / maxValue).toFloat() * (size.height - 18.dp.toPx())).coerceAtLeast(4.dp.toPx())
+                    val left = index * slot + slot * 0.2f
+                    drawRoundRect(barColor, Offset(left, size.height - 8.dp.toPx() - barHeight), androidx.compose.ui.geometry.Size(slot * 0.6f, barHeight), cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()))
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                sessions.forEach { session ->
+                    Text(session.completedAt.take(10).takeLast(5), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

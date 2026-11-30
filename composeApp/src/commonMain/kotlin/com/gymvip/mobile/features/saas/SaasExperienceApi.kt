@@ -38,6 +38,28 @@ class SaasExperienceApi(
         return execute { client.get("$baseUrl/api/v1/public/company-requests/$code") }
     }
 
+    suspend fun publicLegalDocuments(): Result<List<PublicLegalDocument>> =
+        execute { client.get("$baseUrl/api/v1/legal/documents") }
+
+    suspend fun submitCompanyRequest(request: CompanyAffiliationRequest): Result<CompanyRequestStatusDto> {
+        if (!request.legalAccepted || request.legalVersion.isBlank()) {
+            return Result.failure(IllegalArgumentException("Revisa y acepta los términos vigentes para continuar."))
+        }
+        if (!request.ruc.matches(Regex("[0-9]{11}")) || request.businessName.isBlank() ||
+            request.city.isBlank() || request.district.isBlank() || request.contactName.isBlank() ||
+            !request.contactEmail.matches(Regex("[^@ ]+@[^@ ]+[.][^@ ]+")) ||
+            !request.contactPhone.matches(Regex("[+]?[0-9]{9,15}")) ||
+            request.branchesCount !in 1..1000 || request.estimatedMembers !in 1..1000000) {
+            return Result.failure(IllegalArgumentException("Revisa los datos de la empresa y del contacto."))
+        }
+        return execute {
+            client.post("$baseUrl/api/v1/public/company-requests") {
+                contentType(ContentType.Application.Json)
+                setBody(request)
+            }
+        }
+    }
+
     suspend fun listMembershipPlans(branchId: String): Result<List<DirectoryMembershipPlanDto>> =
         execute { client.get("$baseUrl/api/v1/public/branches/$branchId/membership-plans") }
 

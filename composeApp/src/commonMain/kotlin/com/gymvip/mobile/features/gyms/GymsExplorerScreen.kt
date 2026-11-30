@@ -50,6 +50,7 @@ import com.gymvip.mobile.features.saas.SaasExperienceApi
 import com.gymvip.mobile.features.training.EnterpriseTrainingRepository
 import com.gymvip.mobile.features.training.PublishedBranchDto
 import com.gymvip.mobile.presentation.component.GuideHint
+import com.gymvip.mobile.presentation.navigation.AppBackHandler
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -66,7 +67,7 @@ fun GymsExplorerScreen(
     onBack: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    val links = LocalUriHandler.current
+    var affiliationOpen by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var districtFilter by remember { mutableStateOf("") }
     var cityFilter by remember { mutableStateOf("") }
@@ -109,14 +110,15 @@ fun GymsExplorerScreen(
         loading = false
     }
 
-    LaunchedEffect(Unit) { loadGyms() }
+    LaunchedEffect(saasApi) { loadGyms() }
+    AppBackHandler(enabled = affiliationOpen) { affiliationOpen = false }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Explorar Gimnasios y Sedes") },
+                title = { Text(if (affiliationOpen) "Afiliación de empresa" else "Gimnasios y sedes") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = { if (affiliationOpen) affiliationOpen = false else onBack() }) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Volver")
                     }
                 }
@@ -131,10 +133,11 @@ fun GymsExplorerScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            OutlinedButton(onClick = {
-                runCatching { links.openUri("https://gymvip.vercel.app/unete") }
-                    .onFailure { noticeMsg = "No se pudo abrir el formulario de afiliación." }
-            }) { Text("Afiliar mi empresa") }
+            if (affiliationOpen) {
+                CompanyAffiliationForm(saasApi, onClose = { affiliationOpen = false })
+                return@Column
+            }
+            OutlinedButton(onClick = { affiliationOpen = true }) { Text("Afiliar mi empresa") }
 
             CompanyRequestTracking(saasApi)
 
@@ -217,7 +220,12 @@ fun GymsExplorerScreen(
             } else if (errorMsg != null && gyms.isEmpty()) {
                 OutlinedButton(onClick = { scope.launch { loadGyms() } }) { Text("Reintentar") }
             } else if (gyms.isEmpty()) {
-                Text("No se encontraron gimnasios publicados con esos filtros.")
+                val filtered = listOf(query, districtFilter, cityFilter, minPrice, maxPrice, amenity).any { it.isNotBlank() }
+                Text(if (filtered) "No encontramos gimnasios con estos filtros." else "Todavía no hay gimnasios publicados disponibles en el directorio.")
+                OutlinedButton(onClick = {
+                    query = ""; districtFilter = ""; cityFilter = ""; minPrice = ""; maxPrice = ""; amenity = ""
+                    scope.launch { loadGyms() }
+                }) { Text(if (filtered) "Limpiar filtros y ver gimnasios" else "Actualizar directorio") }
             } else {
                 gyms.forEach { gym ->
                     val isFav = gym.id in favorites
@@ -234,6 +242,9 @@ fun GymsExplorerScreen(
                                     val desc = gym.tagline ?: gym.description
                                     if (!desc.isNullOrBlank()) {
                                         Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    gym.locationReference?.takeIf(String::isNotBlank)?.let {
+                                        Text("Referencia: $it", style = MaterialTheme.typography.bodySmall)
                                     }
                                     Text("★ ${gym.avgRating} (${gym.reviewsCount} reseñas verificadas) · ${gym.activeGroupPromosCount} promos grupales",
                                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
@@ -274,10 +285,11 @@ fun GymsExplorerScreen(
                                             }
                                         }
                                     }) {
-                                        Text(if (activeReviewsGymId == gym.id) "Ocultar detalles" else "Reseñas y Promos")
+                                        Text(if (activeReviewsGymId == gym.id) "Ocultar detalles" else "Ver gimnasio y reseñas")
                                 }
                             }
                             if (activeReviewsGymId == gym.id) {
+                                GymShowcaseDetails(gym)
                                 promos.forEach { promo ->
                                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                                         Column(Modifier.fillMaxWidth().padding(10.dp)) {

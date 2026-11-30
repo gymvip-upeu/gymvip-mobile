@@ -158,6 +158,7 @@ kotlin {
 }
 
 android {
+    sourceSets.getByName("test").resources.srcDir("src/jvmTest/resources")
     namespace = "com.gymvip.mobile"
     compileSdk = 34
 
@@ -167,8 +168,8 @@ android {
         targetSdk = 34
         buildConfigField("boolean", "FIREBASE_ENABLED", firebaseEnabled.toString())
         buildConfigField("String", "RECEPTION_WHATSAPP", "\"$receptionNumber\"")
-        versionCode = 12
-        versionName = "1.1.10"
+        versionCode = 13
+        versionName = "1.1.11"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

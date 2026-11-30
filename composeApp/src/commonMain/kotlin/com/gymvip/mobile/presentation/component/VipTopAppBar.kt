@@ -7,6 +7,8 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,7 +30,8 @@ fun VipTopAppBar(
     onOpenInbox: (() -> Unit)? = null,
     onOpenSettings: (() -> Unit)? = null,
     onSyncClick: (() -> Unit)? = null,
-    isSyncing: Boolean = false
+    isSyncing: Boolean = false,
+    unreadCount: Int? = 0
 ) {
     val colors = MaterialTheme.colorScheme
     val containerColor = if (LocalGymVipSystemTheme.current) colors.surfaceContainerLowest else colors.surface
@@ -47,7 +50,15 @@ fun VipTopAppBar(
         actions = {
             if (onOpenInbox != null) {
                 IconButton(onClick = onOpenInbox, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Outlined.Notifications, contentDescription = "Notificaciones y avisos", tint = colors.onSurface)
+                    BadgedBox(badge = {
+                        if (unreadCount == null || unreadCount > 0) Badge(containerColor = colors.error, contentColor = colors.onError) {
+                            if (unreadCount != null) Text(if (unreadCount > 99) "99+" else unreadCount.toString())
+                        }
+                    }) {
+                        Icon(Icons.Outlined.Notifications,
+                            contentDescription = if (unreadCount == null) "No se pudo verificar el total de avisos" else if (unreadCount > 0) "Avisos: $unreadCount sin leer" else "Notificaciones y avisos",
+                            tint = colors.onSurface)
+                    }
                 }
             }
             if (onSyncClick != null) {

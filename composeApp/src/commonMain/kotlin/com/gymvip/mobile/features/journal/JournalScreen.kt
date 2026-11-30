@@ -37,6 +37,7 @@ fun JournalScreen(accountId: String, memberName: String, repository: JournalRepo
     var savingEntry by remember(accountId) { mutableStateOf(false) }
     var deleteId by remember(accountId) { mutableStateOf<String?>(null) }
     var tab by remember(accountId) { mutableStateOf(0) }
+    var weeklyGoal by remember(accountId) { mutableStateOf(3) }
     var month by remember(accountId) { mutableStateOf(LocalDate(journalToday().year, journalToday().monthNumber, 1)) }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(accountId, revision) {
@@ -50,6 +51,7 @@ fun JournalScreen(accountId: String, memberName: String, repository: JournalRepo
         finally { loading = false }
     }
     val day = days.firstOrNull { it.date == selectedDate } ?: JournalDay(selectedDate ?: journalToday().toString(), emptyList(), emptyList())
+    LaunchedEffect(accountId) { weeklyGoal = repository.weeklyGoal(accountId) }
     fun back() { if (!savingEntry) when { sharing -> sharing = false; form -> form = false; selectedDate != null -> selectedDate = null; else -> onBack() } }
     AppBackHandler(enabled = true) { back() }
     Scaffold(topBar = { VipTopAppBar(title = if (sharing) "Compartir mi día" else "Mi Bitácora") }, snackbarHost = { SnackbarHost(snackbar) }) { padding ->
@@ -103,6 +105,24 @@ fun JournalScreen(accountId: String, memberName: String, repository: JournalRepo
                             Text("Racha actual: $streak ${if (streak == 1) "día" else "días"}", style = MaterialTheme.typography.titleMedium)
                             Text("${stats.days} ${if (stats.days == 1) "día entrenado" else "días entrenados"} · ${stats.minutes / 60} h ${stats.minutes % 60} min")
                             Text("Promedio: ${stats.averageMinutes} min por día entrenado")
+                        }
+                        val weeklyCount = journalWeeklyActivityCount(days, journalToday())
+                        Text("Meta semanal: $weeklyCount de $weeklyGoal días", style = MaterialTheme.typography.titleMedium)
+                        LinearProgressIndicator(progress = { (weeklyCount.toFloat() / weeklyGoal).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Días por semana", modifier = Modifier.weight(1f))
+                            TextButton(enabled = weeklyGoal > 1, onClick = {
+                                val goal = weeklyGoal - 1
+                                scope.launch { repository.setWeeklyGoal(accountId, goal); weeklyGoal = goal }
+                            }) { Text("Menos") }
+                            Text(weeklyGoal.toString())
+                            TextButton(enabled = weeklyGoal < 7, onClick = {
+                                val goal = weeklyGoal + 1
+                                scope.launch { repository.setWeeklyGoal(accountId, goal); weeklyGoal = goal }
+                            }) { Text("Más") }
+                        }
+                        journalAchievements(days).filter { it.unlocked }.forEach {
+                            Text("${it.title}: ${it.description}", style = MaterialTheme.typography.bodySmall)
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = { month = month.minus(1, DateTimeUnit.MONTH) }) { Text("‹ Anterior") }

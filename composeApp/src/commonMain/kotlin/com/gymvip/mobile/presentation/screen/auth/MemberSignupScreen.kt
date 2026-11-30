@@ -26,6 +26,7 @@ fun MemberSignupScreen(api: MemberSignupApi, onBack: () -> Unit, onExplore: () -
     val scope = rememberCoroutineScope()
     val links = LocalUriHandler.current
     var available by remember { mutableStateOf(SignupAvailability.Loading) }
+    var availabilityMessage by remember { mutableStateOf<String?>(null) }
     var firstName by remember { mutableStateOf("") }
     var lastName by remember { mutableStateOf("") }
     var dni by remember { mutableStateOf("") }
@@ -43,8 +44,11 @@ fun MemberSignupScreen(api: MemberSignupApi, onBack: () -> Unit, onExplore: () -
     var attempt by remember { mutableIntStateOf(0) }
     LaunchedEffect(api, attempt) {
         available = SignupAvailability.Loading
-        api.isAvailable()
-            .onSuccess { available = if (it) SignupAvailability.Open else SignupAvailability.Closed }
+        api.availability()
+            .onSuccess {
+                available = if (it.enabled) SignupAvailability.Open else SignupAvailability.Closed
+                availabilityMessage = it.message?.takeIf { text -> text.length <= 240 && !text.contains("://") && !text.contains("/api/") }
+            }
             .onFailure { available = SignupAvailability.Unknown }
     }
 
@@ -83,7 +87,9 @@ fun MemberSignupScreen(api: MemberSignupApi, onBack: () -> Unit, onExplore: () -
                     TextButton(onClick = onExplore) { Text("Explorar gimnasios") }
                 }
                 available == SignupAvailability.Closed -> {
-                    Text("El registro de cuentas está deshabilitado por el momento.")
+                    Text(availabilityMessage ?: "El registro de cuentas está deshabilitado por el momento.")
+                    Text("Puedes consultar los gimnasios publicados. La creación de una cuenta estará disponible cuando la plataforma habilite el registro.")
+                    OutlinedButton(onClick = { attempt++ }) { Text("Comprobar disponibilidad") }
                     TextButton(onClick = onExplore) { Text("Explorar gimnasios") }
                 }
                 completed -> {
