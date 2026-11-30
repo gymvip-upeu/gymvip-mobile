@@ -158,6 +158,7 @@ kotlin {
 }
 
 android {
+    sourceSets.getByName("test").resources.srcDir("src/jvmTest/resources")
     namespace = "com.gymvip.mobile"
     compileSdk = 34
 
