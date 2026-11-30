@@ -461,6 +461,8 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
             is NavDestination.WellnessPlanner -> {
                 com.gymvip.mobile.features.saas.WellnessPlannerScreen(
                     saasApi = AppContainer.saasExperienceApi,
+                    accountId = authState.authenticatedProfile?.accountId.orEmpty(),
+                    weekStore = remember { com.gymvip.mobile.features.saas.WellnessWeekStore(AppContainer.database) },
                     onOpenExercises = { currentDestination = NavDestination.ExerciseCatalog },
                     onBack = { currentDestination = NavDestination.Main(MainTab.TRAINING) }
                 )

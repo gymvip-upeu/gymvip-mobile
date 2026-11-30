@@ -23,6 +23,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.automirrored.outlined.ViewList
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Favorite
@@ -96,36 +101,36 @@ fun ExerciseLibraryScreen(
     var routines by remember(accountId) { mutableStateOf<List<WorkoutRoutineDto>>(emptyList()) }
     var query by remember(accountId) { mutableStateOf("") }
     var selectedMuscle by remember(accountId) { mutableStateOf<String?>(null) }
-    var selectedEquipment by remember(accountId) { mutableStateOf<String?>(null) }
     var selectedTab by remember(accountId) { mutableStateOf(0) }
     var selectedExercise by remember(accountId) { mutableStateOf<ExerciseCatalogItem?>(null) }
+    var listView by rememberSaveable { mutableStateOf(false) }
+    var reload by remember { mutableStateOf(0) }
     var loading by remember(accountId) { mutableStateOf(true) }
     var error by remember(accountId) { mutableStateOf<String?>(null) }
     var favoriteError by remember(accountId) { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(accountId) {
+    LaunchedEffect(accountId, reload) {
         loading = true
         error = null
         runCatching { repository.loadCatalog() }
             .onSuccess { exercises = it }
             .onFailure { error = "No se pudo abrir el catálogo de ejercicios. Intenta nuevamente." }
         favorites = runCatching { repository.favorites(accountId) }.getOrDefault(emptySet())
-        trainingRepository.fetchRoutines(accountId).onSuccess { routines = it }
+        routines = com.gymvip.mobile.features.training.TrainingTemplates.routines()
+        trainingRepository.fetchRoutines(accountId).onSuccess { routines = it + routines }
         loading = false
     }
 
-    val filtered = remember(exercises, favorites, query, selectedMuscle, selectedEquipment, selectedTab) {
+    val filtered = remember(exercises, favorites, query, selectedMuscle, selectedTab) {
         filterExerciseCatalog(
             exercises,
             ExerciseCatalogFilters(
                 query = query,
-                muscle = selectedMuscle,
-                equipment = selectedEquipment
+                muscle = selectedMuscle
             )
         ).let { list -> if (selectedTab == 1) list.filter { it.id in favorites } else list }
     }
     val muscleOptions = listOf("Pecho", "Espalda", "Piernas", "Hombros", "Brazos", "Zona media")
-    val equipmentOptions = remember(exercises) { exercises.map { it.equipment }.distinct().filter(String::isNotBlank).sorted() }
 
     Scaffold(
         topBar = {
@@ -148,7 +153,7 @@ fun ExerciseLibraryScreen(
         }
     ) { padding ->
         LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
+            columns = GridCells.Fixed(if (listView) 1 else 2),
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -183,37 +188,30 @@ fun ExerciseLibraryScreen(
                             )
                         }
                     }
-                    Text("Equipo", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item {
-                            FilterChip(selected = selectedEquipment == null, onClick = { selectedEquipment = null }, label = { Text("Todos") })
-                        }
-                        items(equipmentOptions.size) { index ->
-                            val option = equipmentOptions[index]
-                            FilterChip(
-                                selected = selectedEquipment == option,
-                                onClick = { selectedEquipment = if (selectedEquipment == option) null else option },
-                                label = { Text(option) }
-                            )
-                        }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        FilterChip(selectedTab == 0, { selectedTab = 0 }, label = { Text("Todos (" + exercises.size + ")") })
+                        FilterChip(selectedTab == 1, { selectedTab = 1 }, label = { Text("Favoritos (" + favorites.size + ")") }, leadingIcon = { Icon(Icons.Outlined.FavoriteBorder, null, Modifier.size(16.dp)) })
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (selectedTab == 1) "Favoritos (${filtered.size})" else "${filtered.size} ejercicios", style = MaterialTheme.typography.titleSmall)
-                        if (query.isNotBlank() || selectedMuscle != null || selectedEquipment != null) {
-                            androidx.compose.material3.TextButton(onClick = {
-                                query = ""; selectedMuscle = null; selectedEquipment = null
-                            }) { Text("Limpiar filtros") }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("${filtered.size} resultados", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            if (query.isNotBlank() || selectedMuscle != null) {
+                                TextButton(onClick = { query = ""; selectedMuscle = null }, contentPadding = PaddingValues(0.dp)) { Text("Restablecer filtros") }
+                            }
                         }
-                    }
-                    TabRow(selectedTabIndex = selectedTab) {
-                        Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Todos") })
-                        Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Favoritos ${favorites.size}") })
+                        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                            Row {
+                                IconToggleButton(!listView, { listView = false }) { Icon(Icons.Outlined.GridView, "Vista de tarjetas", tint = if (!listView) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
+                                IconToggleButton(listView, { listView = true }) { Icon(Icons.AutoMirrored.Outlined.ViewList, "Vista de lista", tint = if (listView) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
+                            }
+                        }
                     }
                     favoriteError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                     if (loading) {
                         Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                     } else if (error != null) {
                         Text(error.orEmpty(), color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = { reload++ }) { Text("Reintentar") }
                     } else if (filtered.isEmpty()) {
                         EmptyExerciseState(isFavorites = selectedTab == 1)
                     }
@@ -221,6 +219,7 @@ fun ExerciseLibraryScreen(
             }
             items(filtered, key = { it.id }) { exercise ->
                 ExerciseGridCard(
+                    listView = listView,
                     exercise = exercise,
                     favorite = exercise.id in favorites,
                     onClick = { selectedExercise = exercise },
@@ -259,11 +258,26 @@ fun ExerciseLibraryScreen(
 
 @Composable
 private fun ExerciseGridCard(
+    listView: Boolean,
     exercise: ExerciseCatalogItem,
     favorite: Boolean,
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit
 ) {
+    if (listView) {
+        Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ExerciseMedia(exercise, false, Modifier.size(76.dp).clip(RoundedCornerShape(12.dp)))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(exercise.nameEs, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(exercise.target, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    Text(exercise.equipment, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                IconButton(onClick = onToggleFavorite) { Icon(if (favorite) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder, if (favorite) "Quitar favorito" else "Guardar favorito") }
+            }
+        }
+        return
+    }
     val shape = RoundedCornerShape(16.dp)
     Card(
         onClick = onClick,
@@ -327,13 +341,10 @@ internal fun ExerciseMedia(exercise: ExerciseCatalogItem, animated: Boolean, mod
                 model = request,
                 contentDescription = "${exercise.nameEs}, ${exercise.target}",
                 modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.Fit,
                 onError = { failedCandidate = (failedCandidate + 1).coerceAtMost(candidates.size) }
             )
         } else {
-            ExerciseMediaFallback(exercise)
-        }
-        if (request == null || failedCandidate >= candidates.size) {
             ExerciseMediaFallback(exercise)
         }
     }
@@ -355,7 +366,7 @@ private fun ExerciseDetailSheet(
     onToggleFavorite: () -> Unit
 ) {
     val matchingRoutines = remember(exercise.id, routines) {
-        routines.filter { routine -> routine.items.any { exerciseIdForRoutineName(it.exerciseName) == exercise.id } }
+        routines.filter { routine -> routine.items.any { it.exerciseId == "catalog:${exercise.id}" || exerciseIdForRoutineName(it.exerciseName) == exercise.id } }
             .map { it.title }.distinct()
     }
     Column(

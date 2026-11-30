@@ -89,7 +89,22 @@ class JournalTest {
         val today=LocalDate.parse("2026-11-25")
         assertTrue(validateJournal(entry(),today).isEmpty())
         assertTrue(validateJournal(entry("2026-11-26"),today).isNotEmpty())
-        assertTrue(validateJournal(entry().copy(startTime="30:80",durationMinutes=0,energy=6,notes="x".repeat(1001),exercises=listOf(JournalExercise("",0,0,Double.NaN))),today).size >= 5)
+        assertTrue(validateJournal(entry().copy(startTime="30:80",durationMinutes=0,energy=6,notes="x".repeat(10001),exercises=listOf(JournalExercise("",0,0,Double.NaN))),today).size >= 5)
+    }
+    @Test fun wordLimitPreservesLegacyNotesAndRejectsNewLongNotes() = runTest {
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        try {
+            GymVipDatabase.Schema.create(driver)
+            val db = GymVipDatabase(driver)
+            val repo = JournalRepository(db)
+            val legacy = entry().copy(notes = List(140) { "nota" }.joinToString(" "))
+            db.gymVipDatabaseQueries.upsertPreference("a", "journal_entries_v1_json", Json.encodeToString(listOf(legacy)))
+            repo.save("a", legacy.copy(energy = 4))
+            assertEquals(legacy.notes, repo.list("a").single().notes)
+            assertFailsWith<IllegalArgumentException> { repo.save("a", entry(id = "new").copy(notes = legacy.notes)) }
+            repo.save("a", legacy.copy(notes = List(100) { "registro" }.joinToString(" ")))
+            assertEquals(100, journalWordCount(repo.list("a").single().notes))
+        } finally { driver.close() }
     }
     @Test fun repositoryIsolatesAccountsAndDoesNotModifyTrainingOrSchema() = runTest {
         val driver=JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)

@@ -80,6 +80,8 @@ fun TrainingExperienceScreen(
 ) {
     val scope = rememberCoroutineScope()
     var routines by remember(accountId) { mutableStateOf<List<WorkoutRoutineDto>>(emptyList()) }
+    var templates by remember { mutableStateOf<List<TrainingTemplate>>(emptyList()) }
+    var assignedExpanded by remember { mutableStateOf(false) }
     var exercises by remember(accountId) { mutableStateOf<List<ExerciseCatalogItem>>(emptyList()) }
     var activeRoutine by remember(accountId) { mutableStateOf<WorkoutRoutineDto?>(null) }
     var loading by remember(accountId) { mutableStateOf(true) }
@@ -108,6 +110,7 @@ fun TrainingExperienceScreen(
 
     LaunchedEffect(accountId) {
         loading = true
+        templates = TrainingTemplates.load()
         repository.fetchRoutines(accountId)
             .onSuccess { routines = it }
             .onFailure { statusMessage = it.message ?: "No hay conexión. Las rutinas guardadas se mostrarán si están disponibles." }
@@ -180,24 +183,16 @@ fun TrainingExperienceScreen(
                 }
             }
             completion?.let { WorkoutCompletionCard(it) }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Outlined.FitnessCenter, null, tint = MaterialTheme.colorScheme.primary)
-                Text("Tus rutinas", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            fun startRoutine(routine: WorkoutRoutineDto) {
+                completion = null; statusMessage = null; setDrafts.clear(); exerciseIndex = 0
+                elapsedSeconds = 0; restSecondsRemaining = 0; isPaused = false; activeRoutine = routine
             }
-            when {
-                loading -> Box(Modifier.fillMaxWidth().height(130.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                routines.isEmpty() -> EmptyRoutineCard(onOpenExercises)
-                else -> routines.forEach { routine ->
-                    RoutineFeatureCard(routine, exercises, enabled = savedDraft == null) {
-                        completion = null
-                        statusMessage = null
-                        setDrafts.clear()
-                        exerciseIndex = 0
-                        elapsedSeconds = 0
-                        restSecondsRemaining = 0
-                        isPaused = false
-                        activeRoutine = routine
-                    }
+            if (loading) Box(Modifier.fillMaxWidth().height(80.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            else {
+                TrainingTemplatePicker(templates, exercises, savedDraft == null, ::startRoutine)
+                if (routines.isNotEmpty()) {
+                    OutlinedButton(onClick = { assignedExpanded = !assignedExpanded }, modifier = Modifier.fillMaxWidth()) { Text(if (assignedExpanded) "Ocultar rutinas de mi cuenta" else "Rutinas de mi cuenta (" + routines.size + ")") }
+                    if (assignedExpanded) routines.forEach { routine -> RoutineFeatureCard(routine, exercises, enabled = savedDraft == null) { startRoutine(routine) } }
                 }
             }
         } else {
@@ -230,8 +225,8 @@ fun TrainingExperienceScreen(
                     }
                     LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
                 }
-                val catalogExercise = remember(exercises, currentItem.exerciseName) {
-                    val id = exerciseIdForRoutineName(currentItem.exerciseName)
+                val catalogExercise = remember(exercises, currentItem.exerciseName, currentItem.exerciseId) {
+                    val id = currentItem.exerciseId.takeIf { it.startsWith("catalog:") }?.removePrefix("catalog:") ?: exerciseIdForRoutineName(currentItem.exerciseName)
                     exercises.firstOrNull { it.id == id }
                 }
                 Card(
@@ -252,7 +247,8 @@ fun TrainingExperienceScreen(
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(currentItem.exerciseName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Text("${currentItem.muscleGroup.ifBlank { "Rutina" }} · ${currentItem.equipment.ifBlank { "Equipo según rutina" }}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Objetivo: ${currentItem.setsCount.coerceIn(0, 20)} series × ${currentItem.repsTarget} repeticiones", style = MaterialTheme.typography.bodyMedium)
+                    Text("Objetivo: ${currentItem.setsCount.coerceIn(0, 20)} series × ${currentItem.repsTarget}${if (currentItem.repsTarget.contains("segundo")) "" else " repeticiones"}", style = MaterialTheme.typography.bodyMedium)
+                    currentItem.trainerNotes?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 }
                 if (restSecondsRemaining > 0) RestTimerCard(
@@ -264,11 +260,12 @@ fun TrainingExperienceScreen(
                 for (setNumber in 1..currentItem.setsCount.coerceIn(0, 20)) {
                     val key = "${currentItem.id}_$setNumber"
                     val fallbackWeight = remember(accountId, currentItem.exerciseId, currentItem.exerciseName) {
-                        repository.lastWeightKg(accountId, currentItem.exerciseId, currentItem.exerciseName)?.let(::formatWorkoutWeight) ?: "20"
+                        repository.lastWeightKg(accountId, currentItem.exerciseId, currentItem.exerciseName)?.let(::formatWorkoutWeight) ?: "0"
                     }
                     val draft = setDrafts[key] ?: SetDraft(reps = targetReps(currentItem.repsTarget).toString(), weight = fallbackWeight, done = false)
                     SetEntryCard(
                         setNumber = setNumber,
+                        timed = currentItem.repsTarget.contains("segundo"),
                         draft = draft,
                         enabled = !isPaused && !saving,
                         onRepsChange = { setDrafts[key] = draft.copy(reps = it.filter(Char::isDigit).take(3)) },
@@ -319,11 +316,11 @@ fun TrainingExperienceScreen(
                                 (1..item.setsCount.coerceIn(0, 20)).mapNotNull { setIdx ->
                                     val draft = setDrafts["${item.id}_$setIdx"]
                                     if (draft?.done == true) WorkoutSetPayload(
-                                        exerciseId = item.exerciseId,
-                                        exerciseName = item.exerciseName,
+                                        exerciseId = item.exerciseId.takeUnless { it.startsWith("catalog:") },
+                                        exerciseName = if (item.repsTarget.contains("segundo")) "${item.exerciseName} (${draft.reps} s)" else item.exerciseName,
                                         setNumber = setIdx,
-                                        reps = draft.reps.toIntOrNull() ?: 10,
-                                        weightKg = draft.weight.toDoubleOrNull() ?: 0.0
+                                        reps = if (item.repsTarget.contains("segundo")) 1 else draft.reps.toIntOrNull() ?: 10,
+                                        weightKg = if (item.repsTarget.contains("segundo")) 0.0 else draft.weight.toDoubleOrNull() ?: 0.0
                                     ) else null
                                 }
                             }
@@ -331,7 +328,7 @@ fun TrainingExperienceScreen(
                             val nowIso = now.toString().take(19)
                             val syncId = "wrk_${accountId}_${now.toEpochMilliseconds()}"
                             val payload = WorkoutSessionPayload(
-                                routineId = current.id,
+                                routineId = current.id.takeUnless { it.startsWith("template:") },
                                 routineTitle = current.title,
                                 durationSeconds = elapsedSeconds,
                                 notes = "Registrado desde GYM VIP Mobile",
@@ -404,7 +401,7 @@ private fun QuickTrainingActions(
             TrainingActionCard("Mi Bitácora", "Registra cómo te fue", Icons.AutoMirrored.Outlined.MenuBook, onOpenJournal, Modifier.weight(1f))
             TrainingActionCard("Clases", "Consulta horarios y reservas", Icons.Outlined.Groups, onOpenClasses, Modifier.weight(1f))
         }
-        TextButton(onClick = onOpenWellnessPlanner, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Herramientas de bienestar y medidas") }
+        OutlinedButton(onClick = onOpenWellnessPlanner, modifier = Modifier.fillMaxWidth()) { Text("Calculadoras y mi semana") }
     }
 }
 
@@ -423,7 +420,7 @@ private fun TrainingActionCard(title: String, detail: String, icon: androidx.com
 private fun RoutineFeatureCard(routine: WorkoutRoutineDto, exercises: List<ExerciseCatalogItem>, enabled: Boolean, onStart: () -> Unit) {
     val featured = remember(exercises, routine.items) {
         routine.items.take(5).mapNotNull { item ->
-            val id = exerciseIdForRoutineName(item.exerciseName)
+            val id = item.exerciseId.takeIf { it.startsWith("catalog:") }?.removePrefix("catalog:") ?: exerciseIdForRoutineName(item.exerciseName)
             exercises.firstOrNull { it.id == id }
         }
     }
@@ -486,6 +483,7 @@ private fun SessionTimerCard(seconds: Int, paused: Boolean) {
 @Composable
 private fun SetEntryCard(
     setNumber: Int,
+    timed: Boolean = false,
     draft: SetDraft,
     enabled: Boolean,
     onRepsChange: (String) -> Unit,
@@ -493,26 +491,30 @@ private fun SetEntryCard(
     onWeightStep: (Double) -> Unit,
     onDoneChange: (Boolean) -> Unit
 ) {
+    val validReps = draft.reps.toIntOrNull()?.let { it in 1..999 } == true
+    val validWeight = timed || draft.weight.toDoubleOrNull()?.let { it.isFinite() && it in 0.0..1000.0 } == true
     Card(colors = CardDefaults.cardColors(containerColor = if (draft.done) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant), shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Serie $setNumber", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Checkbox(draft.done, onDoneChange, enabled = enabled)
+                Checkbox(draft.done, onDoneChange, enabled = enabled && (draft.done || validReps && validWeight))
                 Text("Completada", style = MaterialTheme.typography.labelMedium)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
-                    draft.reps, onRepsChange, label = { Text("Repeticiones") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f), enabled = enabled
+                    draft.reps, onRepsChange, label = { Text(if (timed) "Segundos" else "Repeticiones") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f), enabled = enabled && !draft.done,
+                    isError = draft.reps.isNotBlank() && !validReps
                 )
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                if (!timed) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     OutlinedTextField(
                         draft.weight, onWeightChange, label = { Text("Peso (kg)") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(), enabled = enabled
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(), enabled = enabled && !draft.done,
+                        isError = draft.weight.isNotBlank() && !validWeight
                     )
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        TextButton(onClick = { onWeightStep(-2.5) }, enabled = enabled) { Text("− 2.5") }
-                        TextButton(onClick = { onWeightStep(2.5) }, enabled = enabled) { Text("+ 2.5") }
+                        TextButton(onClick = { onWeightStep(-2.5) }, enabled = enabled && !draft.done) { Text("− 2.5") }
+                        TextButton(onClick = { onWeightStep(2.5) }, enabled = enabled && !draft.done) { Text("+ 2.5") }
                     }
                 }
             }

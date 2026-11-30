@@ -1,0 +1,1584 @@
+[
+  {
+    "id": "vip-split-01",
+    "title": "Push Pull Legs (PPL)",
+    "description": "Divide los entrenamientos en tres categorías: empuje, tirón y piernas. Agrupa los músculos que participan en movimientos similares.",
+    "level": "Intermedio",
+    "frequency": "3 días; variante adulta de 6 días",
+    "days": [
+      {
+        "title": "Día 1 – Push (empuje)",
+        "items": [
+          {
+            "name": "Press de pecho en máquina",
+            "catalogId": "0577",
+            "sets": 2,
+            "reps": "8-12",
+            "rest": 90,
+            "target": "Pectorales",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Press inclinado con mancuernas",
+            "catalogId": "0314",
+            "sets": 2,
+            "reps": "8-12",
+            "rest": 90,
+            "target": "Pectorales",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Press de hombros en máquina",
+            "catalogId": "0603",
+            "sets": 2,
+            "reps": "10-12",
+            "rest": 90,
+            "target": "Deltoides",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Elevaciones laterales",
+            "catalogId": "0334",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Deltoides",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Extensión de tríceps en polea",
+            "catalogId": "0201",
+            "sets": 2,
+            "reps": "10-12",
+            "rest": 60,
+            "target": "Tríceps",
+            "equipment": "Polea"
+          }
+        ]
+      },
+      {
+        "title": "Día 2 – Pull (tirón)",
+        "items": [
+          {
+            "name": "Jalón al pecho",
+            "catalogId": "2330",
+            "sets": 2,
+            "reps": "8-12",
+            "rest": 90,
+            "target": "Dorsales",
+            "equipment": "Polea"
+          },
+          {
+            "name": "Remo sentado en polea",
+            "catalogId": "0861",
+            "sets": 2,
+            "reps": "10-12",
+            "rest": 90,
+            "target": "Espalda alta",
+            "equipment": "Polea"
+          },
+          {
+            "name": "Remo con mancuerna apoyado",
+            "catalogId": "0292",
+            "sets": 2,
+            "reps": "10 por lado",
+            "rest": 90,
+            "target": "Espalda alta",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Face pull",
+            "catalogId": null,
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Técnica supervisada",
+            "equipment": "Según la plantilla"
+          },
+          {
+            "name": "Curl de bíceps",
+            "catalogId": "0294",
+            "sets": 2,
+            "reps": "10-12",
+            "rest": 60,
+            "target": "Bíceps",
+            "equipment": "Mancuernas"
+          }
+        ]
+      },
+      {
+        "title": "Día 3 – Legs (piernas)",
+        "items": [
+          {
+            "name": "Sentadilla goblet",
+            "catalogId": "1760",
+            "sets": 2,
+            "reps": "10-12",
+            "rest": 90,
+            "target": "Cuádriceps",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Prensa de piernas",
+            "catalogId": "0739",
+            "sets": 2,
+            "reps": "10-12",
+            "rest": 120,
+            "target": "Glúteos",
+            "equipment": "Máquina de trineo"
+          },
+          {
+            "name": "Curl femoral",
+            "catalogId": "0586",
+            "sets": 2,
+            "reps": "10-12",
+            "rest": 60,
+            "target": "Isquiotibiales",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Puente de glúteos",
+            "catalogId": "3013",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Glúteos",
+            "equipment": "Peso corporal"
+          },
+          {
+            "name": "Elevación de talones",
+            "catalogId": "1373",
+            "sets": 2,
+            "reps": "12-15",
+            "rest": 60,
+            "target": "Pantorrillas",
+            "equipment": "Peso corporal"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "vip-split-02",
+    "title": "Arnold Split",
+    "description": "Sistema inspirado en el estilo de entrenamiento popularizado por Arnold Schwarzenegger. Combina pecho con espalda, hombros con brazos y una sesión específica de piernas.",
+    "level": "Avanzado",
+    "frequency": "6 días",
+    "days": [
+      {
+        "title": "Día 1 – Pecho y espalda",
+        "items": [
+          {
+            "name": "Press de pecho",
+            "catalogId": "0577",
+            "sets": 2,
+            "reps": "8-12",
+            "rest": 90,
+            "target": "Pectorales",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Jalón al pecho",
+            "catalogId": "2330",
+            "sets": 2,
+            "reps": "8-12",
+            "rest": 90,
+            "target": "Dorsales",
+            "equipment": "Polea"
+          },
+          {
+            "name": "Press inclinado",
+            "catalogId": "0314",
+            "sets": 2,
+            "reps": "10-12",
+            "rest": 90,
+            "target": "Pectorales",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Remo en máquina",
+            "catalogId": "1350",
+            "sets": 2,
+            "reps": "10-12",
+            "rest": 90,
+            "target": "Espalda alta",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Aperturas en máquina",
+            "catalogId": "0596",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Pectorales",
+            "equipment": "Máquina de palanca"
+          }
+        ]
+      },
+      {
+        "title": "Día 2 – Hombros y brazos",
+        "items": [
+          {
+            "name": "Press de hombros",
+            "catalogId": "0603",
+            "sets": 2,
+            "reps": "10-12",
+            "rest": 90,
+            "target": "Deltoides",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Elevaciones laterales",
+            "catalogId": "0334",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Deltoides",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Aperturas posteriores",
+            "catalogId": "0602",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Deltoides",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Curl de bíceps",
+            "catalogId": "0294",
+            "sets": 2,
+            "reps": "10-12",
+            "rest": 60,
+            "target": "Bíceps",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Extensión de tríceps en polea",
+            "catalogId": "0201",
+            "sets": 2,
+            "reps": "10-12",
+            "rest": 60,
+            "target": "Tríceps",
+            "equipment": "Polea"
+          }
+        ]
+      },
+      {
+        "title": "Día 3 – Piernas",
+        "items": [
+          {
+            "name": "Sentadilla goblet",
+            "catalogId": "1760",
+            "sets": 2,
+            "reps": "10",
+            "rest": 90,
+            "target": "Cuádriceps",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Prensa de piernas",
+            "catalogId": "0739",
+            "sets": 2,
+            "reps": "12",
+            "rest": 120,
+            "target": "Glúteos",
+            "equipment": "Máquina de trineo"
+          },
+          {
+            "name": "Extensión de cuádriceps",
+            "catalogId": "0585",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Cuádriceps",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Curl femoral",
+            "catalogId": "0586",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Isquiotibiales",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Elevación de talones",
+            "catalogId": "1373",
+            "sets": 2,
+            "reps": "15",
+            "rest": 60,
+            "target": "Pantorrillas",
+            "equipment": "Peso corporal"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "vip-split-03",
+    "title": "Upper Lower (Torso-Pierna)",
+    "description": "Divide los entrenamientos entre el tren superior y el tren inferior. Permite trabajar los principales grupos musculares de manera equilibrada.",
+    "level": "Intermedio",
+    "frequency": "4 días",
+    "days": [
+      {
+        "title": "Lunes – Upper A",
+        "items": [
+          {
+            "name": "Press de pecho",
+            "catalogId": "0577",
+            "sets": 2,
+            "reps": "8-12",
+            "rest": 90,
+            "target": "Pectorales",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Remo sentado",
+            "catalogId": "0861",
+            "sets": 2,
+            "reps": "8-12",
+            "rest": 90,
+            "target": "Espalda alta",
+            "equipment": "Polea"
+          },
+          {
+            "name": "Jalón al pecho",
+            "catalogId": "2330",
+            "sets": 2,
+            "reps": "10-12",
+            "rest": 90,
+            "target": "Dorsales",
+            "equipment": "Polea"
+          },
+          {
+            "name": "Elevaciones laterales",
+            "catalogId": "0334",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Deltoides",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Curl de bíceps",
+            "catalogId": "0294",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Bíceps",
+            "equipment": "Mancuernas"
+          }
+        ]
+      },
+      {
+        "title": "Martes – Lower A",
+        "items": [
+          {
+            "name": "Sentadilla goblet",
+            "catalogId": "1760",
+            "sets": 2,
+            "reps": "10",
+            "rest": 90,
+            "target": "Cuádriceps",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Prensa de piernas",
+            "catalogId": "0739",
+            "sets": 2,
+            "reps": "12",
+            "rest": 120,
+            "target": "Glúteos",
+            "equipment": "Máquina de trineo"
+          },
+          {
+            "name": "Curl femoral",
+            "catalogId": "0586",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Isquiotibiales",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Elevación de talones",
+            "catalogId": "1373",
+            "sets": 2,
+            "reps": "15",
+            "rest": 60,
+            "target": "Pantorrillas",
+            "equipment": "Peso corporal"
+          },
+          {
+            "name": "Plancha abdominal",
+            "catalogId": null,
+            "sets": 2,
+            "reps": "20 segundos",
+            "rest": 60,
+            "target": "Técnica supervisada",
+            "equipment": "Según la plantilla"
+          }
+        ]
+      },
+      {
+        "title": "Jueves – Upper B",
+        "items": [
+          {
+            "name": "Press inclinado con mancuernas",
+            "catalogId": "0314",
+            "sets": 2,
+            "reps": "10",
+            "rest": 90,
+            "target": "Pectorales",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Remo en máquina",
+            "catalogId": "1350",
+            "sets": 2,
+            "reps": "12",
+            "rest": 90,
+            "target": "Espalda alta",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Press de hombros",
+            "catalogId": "0603",
+            "sets": 2,
+            "reps": "10",
+            "rest": 90,
+            "target": "Deltoides",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Face pull",
+            "catalogId": null,
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Técnica supervisada",
+            "equipment": "Según la plantilla"
+          },
+          {
+            "name": "Extensión de tríceps",
+            "catalogId": "0201",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Tríceps",
+            "equipment": "Polea"
+          }
+        ]
+      },
+      {
+        "title": "Viernes – Lower B",
+        "items": [
+          {
+            "name": "Puente de glúteos",
+            "catalogId": "3013",
+            "sets": 2,
+            "reps": "12",
+            "rest": 90,
+            "target": "Glúteos",
+            "equipment": "Peso corporal"
+          },
+          {
+            "name": "Zancadas con apoyo",
+            "catalogId": null,
+            "sets": 2,
+            "reps": "10 por pierna",
+            "rest": 90,
+            "target": "Técnica supervisada",
+            "equipment": "Según la plantilla"
+          },
+          {
+            "name": "Extensión de cuádriceps",
+            "catalogId": "0585",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Cuádriceps",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Curl femoral",
+            "catalogId": "0586",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Isquiotibiales",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Elevación de talones",
+            "catalogId": "1373",
+            "sets": 2,
+            "reps": "15",
+            "rest": 60,
+            "target": "Pantorrillas",
+            "equipment": "Peso corporal"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "vip-split-04",
+    "title": "Full Body",
+    "description": "Trabaja los principales grupos musculares del cuerpo en cada sesión. Es una de las opciones más sencillas para quienes están comenzando a entrenar.",
+    "level": "Principiante",
+    "frequency": "3 días",
+    "days": [
+      {
+        "title": "Lunes – Full Body A",
+        "items": [
+          {
+            "name": "Sentadilla sin peso",
+            "catalogId": null,
+            "sets": 2,
+            "reps": "10",
+            "rest": 90,
+            "target": "Técnica supervisada",
+            "equipment": "Según la plantilla"
+          },
+          {
+            "name": "Press de pecho en máquina",
+            "catalogId": "0577",
+            "sets": 2,
+            "reps": "10",
+            "rest": 90,
+            "target": "Pectorales",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Remo sentado",
+            "catalogId": "0861",
+            "sets": 2,
+            "reps": "10",
+            "rest": 90,
+            "target": "Espalda alta",
+            "equipment": "Polea"
+          },
+          {
+            "name": "Curl de bíceps",
+            "catalogId": "0294",
+            "sets": 2,
+            "reps": "10",
+            "rest": 60,
+            "target": "Bíceps",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Plancha abdominal",
+            "catalogId": null,
+            "sets": 2,
+            "reps": "20 segundos",
+            "rest": 60,
+            "target": "Técnica supervisada",
+            "equipment": "Según la plantilla"
+          }
+        ]
+      },
+      {
+        "title": "Miércoles – Full Body B",
+        "items": [
+          {
+            "name": "Prensa de piernas",
+            "catalogId": "0739",
+            "sets": 2,
+            "reps": "10",
+            "rest": 90,
+            "target": "Glúteos",
+            "equipment": "Máquina de trineo"
+          },
+          {
+            "name": "Jalón al pecho",
+            "catalogId": "2330",
+            "sets": 2,
+            "reps": "10",
+            "rest": 90,
+            "target": "Dorsales",
+            "equipment": "Polea"
+          },
+          {
+            "name": "Press de hombros",
+            "catalogId": "0603",
+            "sets": 2,
+            "reps": "10",
+            "rest": 90,
+            "target": "Deltoides",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Extensión de tríceps",
+            "catalogId": "0201",
+            "sets": 2,
+            "reps": "10",
+            "rest": 60,
+            "target": "Tríceps",
+            "equipment": "Polea"
+          },
+          {
+            "name": "Dead bug",
+            "catalogId": "0276",
+            "sets": 2,
+            "reps": "8 por lado",
+            "rest": 60,
+            "target": "Abdominales",
+            "equipment": "Peso corporal"
+          }
+        ]
+      },
+      {
+        "title": "Viernes – Full Body C",
+        "items": [
+          {
+            "name": "Puente de glúteos",
+            "catalogId": "3013",
+            "sets": 2,
+            "reps": "12",
+            "rest": 90,
+            "target": "Glúteos",
+            "equipment": "Peso corporal"
+          },
+          {
+            "name": "Press inclinado",
+            "catalogId": "0314",
+            "sets": 2,
+            "reps": "10",
+            "rest": 90,
+            "target": "Pectorales",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Remo en máquina",
+            "catalogId": "1350",
+            "sets": 2,
+            "reps": "10",
+            "rest": 90,
+            "target": "Espalda alta",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Elevaciones laterales",
+            "catalogId": "0334",
+            "sets": 2,
+            "reps": "10",
+            "rest": 60,
+            "target": "Deltoides",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Bird dog",
+            "catalogId": null,
+            "sets": 2,
+            "reps": "8 por lado",
+            "rest": 60,
+            "target": "Técnica supervisada",
+            "equipment": "Según la plantilla"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "vip-split-05",
+    "title": "Bro Split",
+    "description": "Dedica cada sesión a un grupo muscular principal. Permite organizar los ejercicios de manera especializada.",
+    "level": "Intermedio",
+    "frequency": "5 días",
+    "days": [
+      {
+        "title": "Lunes – Pecho",
+        "items": [
+          {
+            "name": "Press de pecho en máquina",
+            "catalogId": "0577",
+            "sets": 2,
+            "reps": "8-12",
+            "rest": 90,
+            "target": "Pectorales",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Press inclinado con mancuernas",
+            "catalogId": "0314",
+            "sets": 2,
+            "reps": "10-12",
+            "rest": 90,
+            "target": "Pectorales",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Aperturas en máquina",
+            "catalogId": "0596",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Pectorales",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Flexiones con apoyo elevado",
+            "catalogId": "0493",
+            "sets": 2,
+            "reps": "8-10",
+            "rest": 60,
+            "target": "Pectorales",
+            "equipment": "Peso corporal"
+          }
+        ]
+      },
+      {
+        "title": "Martes – Espalda",
+        "items": [
+          {
+            "name": "Jalón al pecho",
+            "catalogId": "2330",
+            "sets": 2,
+            "reps": "10-12",
+            "rest": 90,
+            "target": "Dorsales",
+            "equipment": "Polea"
+          },
+          {
+            "name": "Remo sentado",
+            "catalogId": "0861",
+            "sets": 2,
+            "reps": "10-12",
+            "rest": 90,
+            "target": "Espalda alta",
+            "equipment": "Polea"
+          },
+          {
+            "name": "Remo unilateral apoyado",
+            "catalogId": "0292",
+            "sets": 2,
+            "reps": "10 por lado",
+            "rest": 90,
+            "target": "Espalda alta",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Face pull",
+            "catalogId": null,
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Técnica supervisada",
+            "equipment": "Según la plantilla"
+          }
+        ]
+      },
+      {
+        "title": "Miércoles – Piernas",
+        "items": [
+          {
+            "name": "Sentadilla goblet",
+            "catalogId": "1760",
+            "sets": 2,
+            "reps": "10",
+            "rest": 90,
+            "target": "Cuádriceps",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Prensa de piernas",
+            "catalogId": "0739",
+            "sets": 2,
+            "reps": "12",
+            "rest": 120,
+            "target": "Glúteos",
+            "equipment": "Máquina de trineo"
+          },
+          {
+            "name": "Extensión de cuádriceps",
+            "catalogId": "0585",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Cuádriceps",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Curl femoral",
+            "catalogId": "0586",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Isquiotibiales",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Elevación de talones",
+            "catalogId": "1373",
+            "sets": 2,
+            "reps": "15",
+            "rest": 60,
+            "target": "Pantorrillas",
+            "equipment": "Peso corporal"
+          }
+        ]
+      },
+      {
+        "title": "Jueves – Hombros",
+        "items": [
+          {
+            "name": "Press de hombros en máquina",
+            "catalogId": "0603",
+            "sets": 2,
+            "reps": "10",
+            "rest": 90,
+            "target": "Deltoides",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Elevaciones laterales",
+            "catalogId": "0334",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Deltoides",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Aperturas posteriores",
+            "catalogId": "0602",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Deltoides",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Rotación externa con banda",
+            "catalogId": null,
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Técnica supervisada",
+            "equipment": "Según la plantilla"
+          }
+        ]
+      },
+      {
+        "title": "Viernes – Brazos",
+        "items": [
+          {
+            "name": "Curl de bíceps con mancuernas",
+            "catalogId": "0294",
+            "sets": 2,
+            "reps": "10-12",
+            "rest": 60,
+            "target": "Bíceps",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Curl martillo",
+            "catalogId": "0313",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Bíceps",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Extensión de tríceps con cuerda",
+            "catalogId": "0200",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Tríceps",
+            "equipment": "Polea"
+          },
+          {
+            "name": "Curl de bíceps en polea",
+            "catalogId": "0868",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Bíceps",
+            "equipment": "Polea"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "vip-split-06",
+    "title": "PHUL (Power Hypertrophy Upper Lower)",
+    "description": "Sistema que combina el entrenamiento de fuerza con sesiones de hipertrofia, utilizando una distribución de tren superior e inferior. Las sesiones de fuerza se diferencian por un rango menor de repeticiones y mayores descansos.",
+    "level": "Avanzado",
+    "frequency": "4 días",
+    "days": [
+      {
+        "title": "Lunes – Tren superior (fuerza)",
+        "items": [
+          {
+            "name": "Press de pecho en máquina",
+            "catalogId": "0577",
+            "sets": 2,
+            "reps": "8",
+            "rest": 120,
+            "target": "Pectorales",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Remo en máquina",
+            "catalogId": "1350",
+            "sets": 2,
+            "reps": "8",
+            "rest": 120,
+            "target": "Espalda alta",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Jalón al pecho",
+            "catalogId": "2330",
+            "sets": 2,
+            "reps": "8-10",
+            "rest": 90,
+            "target": "Dorsales",
+            "equipment": "Polea"
+          },
+          {
+            "name": "Press de hombros",
+            "catalogId": "0603",
+            "sets": 2,
+            "reps": "8-10",
+            "rest": 90,
+            "target": "Deltoides",
+            "equipment": "Máquina de palanca"
+          }
+        ]
+      },
+      {
+        "title": "Martes – Tren inferior (fuerza)",
+        "items": [
+          {
+            "name": "Sentadilla goblet",
+            "catalogId": "1760",
+            "sets": 2,
+            "reps": "8",
+            "rest": 120,
+            "target": "Cuádriceps",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Prensa de piernas",
+            "catalogId": "0739",
+            "sets": 2,
+            "reps": "8",
+            "rest": 120,
+            "target": "Glúteos",
+            "equipment": "Máquina de trineo"
+          },
+          {
+            "name": "Curl femoral",
+            "catalogId": "0586",
+            "sets": 2,
+            "reps": "10",
+            "rest": 90,
+            "target": "Isquiotibiales",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Puente de glúteos",
+            "catalogId": "3013",
+            "sets": 2,
+            "reps": "10",
+            "rest": 90,
+            "target": "Glúteos",
+            "equipment": "Peso corporal"
+          }
+        ]
+      },
+      {
+        "title": "Jueves – Tren superior (hipertrofia)",
+        "items": [
+          {
+            "name": "Press inclinado",
+            "catalogId": "0314",
+            "sets": 2,
+            "reps": "10-12",
+            "rest": 90,
+            "target": "Pectorales",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Remo sentado",
+            "catalogId": "0861",
+            "sets": 2,
+            "reps": "12",
+            "rest": 90,
+            "target": "Espalda alta",
+            "equipment": "Polea"
+          },
+          {
+            "name": "Aperturas en máquina",
+            "catalogId": "0596",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Pectorales",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Elevaciones laterales",
+            "catalogId": "0334",
+            "sets": 2,
+            "reps": "12-15",
+            "rest": 60,
+            "target": "Deltoides",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Curl de bíceps",
+            "catalogId": "0294",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Bíceps",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Extensión de tríceps",
+            "catalogId": "0201",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Tríceps",
+            "equipment": "Polea"
+          }
+        ]
+      },
+      {
+        "title": "Viernes – Tren inferior (hipertrofia)",
+        "items": [
+          {
+            "name": "Prensa de piernas",
+            "catalogId": "0739",
+            "sets": 2,
+            "reps": "12",
+            "rest": 90,
+            "target": "Glúteos",
+            "equipment": "Máquina de trineo"
+          },
+          {
+            "name": "Zancadas con apoyo",
+            "catalogId": null,
+            "sets": 2,
+            "reps": "10 por pierna",
+            "rest": 90,
+            "target": "Técnica supervisada",
+            "equipment": "Según la plantilla"
+          },
+          {
+            "name": "Extensión de cuádriceps",
+            "catalogId": "0585",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Cuádriceps",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Curl femoral",
+            "catalogId": "0586",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Isquiotibiales",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Elevación de talones",
+            "catalogId": "1373",
+            "sets": 2,
+            "reps": "15",
+            "rest": 60,
+            "target": "Pantorrillas",
+            "equipment": "Peso corporal"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "vip-split-07",
+    "title": "PHAT (Power Hypertrophy Adaptive Training)",
+    "description": "Combina dos sesiones orientadas a la fuerza con tres sesiones especializadas de hipertrofia. A diferencia del PHUL, divide las últimas sesiones en grupos musculares específicos.",
+    "level": "Avanzado",
+    "frequency": "5 días",
+    "days": [
+      {
+        "title": "Lunes – Fuerza del tren superior",
+        "items": [
+          {
+            "name": "Press de pecho",
+            "catalogId": "0577",
+            "sets": 2,
+            "reps": "8",
+            "rest": 120,
+            "target": "Pectorales",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Remo en máquina",
+            "catalogId": "1350",
+            "sets": 2,
+            "reps": "8",
+            "rest": 120,
+            "target": "Espalda alta",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Jalón al pecho",
+            "catalogId": "2330",
+            "sets": 2,
+            "reps": "8-10",
+            "rest": 90,
+            "target": "Dorsales",
+            "equipment": "Polea"
+          },
+          {
+            "name": "Press de hombros",
+            "catalogId": "0603",
+            "sets": 2,
+            "reps": "8-10",
+            "rest": 90,
+            "target": "Deltoides",
+            "equipment": "Máquina de palanca"
+          }
+        ]
+      },
+      {
+        "title": "Martes – Fuerza del tren inferior",
+        "items": [
+          {
+            "name": "Sentadilla goblet",
+            "catalogId": "1760",
+            "sets": 2,
+            "reps": "8",
+            "rest": 120,
+            "target": "Cuádriceps",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Prensa de piernas",
+            "catalogId": "0739",
+            "sets": 2,
+            "reps": "8",
+            "rest": 120,
+            "target": "Glúteos",
+            "equipment": "Máquina de trineo"
+          },
+          {
+            "name": "Curl femoral",
+            "catalogId": "0586",
+            "sets": 2,
+            "reps": "10",
+            "rest": 90,
+            "target": "Isquiotibiales",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Elevación de talones",
+            "catalogId": "1373",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Pantorrillas",
+            "equipment": "Peso corporal"
+          }
+        ]
+      },
+      {
+        "title": "Jueves – Espalda y hombros",
+        "items": [
+          {
+            "name": "Jalón al pecho",
+            "catalogId": "2330",
+            "sets": 2,
+            "reps": "12",
+            "rest": 90,
+            "target": "Dorsales",
+            "equipment": "Polea"
+          },
+          {
+            "name": "Remo sentado",
+            "catalogId": "0861",
+            "sets": 2,
+            "reps": "12",
+            "rest": 90,
+            "target": "Espalda alta",
+            "equipment": "Polea"
+          },
+          {
+            "name": "Elevaciones laterales",
+            "catalogId": "0334",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Deltoides",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Aperturas posteriores",
+            "catalogId": "0602",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Deltoides",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Face pull",
+            "catalogId": null,
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Técnica supervisada",
+            "equipment": "Según la plantilla"
+          }
+        ]
+      },
+      {
+        "title": "Viernes – Piernas (hipertrofia)",
+        "items": [
+          {
+            "name": "Prensa de piernas",
+            "catalogId": "0739",
+            "sets": 2,
+            "reps": "12",
+            "rest": 90,
+            "target": "Glúteos",
+            "equipment": "Máquina de trineo"
+          },
+          {
+            "name": "Extensión de cuádriceps",
+            "catalogId": "0585",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Cuádriceps",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Curl femoral",
+            "catalogId": "0586",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Isquiotibiales",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Puente de glúteos",
+            "catalogId": "3013",
+            "sets": 2,
+            "reps": "12",
+            "rest": 90,
+            "target": "Glúteos",
+            "equipment": "Peso corporal"
+          },
+          {
+            "name": "Elevación de talones",
+            "catalogId": "1373",
+            "sets": 2,
+            "reps": "15",
+            "rest": 60,
+            "target": "Pantorrillas",
+            "equipment": "Peso corporal"
+          }
+        ]
+      },
+      {
+        "title": "Sábado – Pecho y brazos",
+        "items": [
+          {
+            "name": "Press inclinado",
+            "catalogId": "0314",
+            "sets": 2,
+            "reps": "10-12",
+            "rest": 90,
+            "target": "Pectorales",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Aperturas en máquina",
+            "catalogId": "0596",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Pectorales",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Curl de bíceps",
+            "catalogId": "0294",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Bíceps",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Curl martillo",
+            "catalogId": "0313",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Bíceps",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Extensión de tríceps",
+            "catalogId": "0201",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Tríceps",
+            "equipment": "Polea"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "vip-split-08",
+    "title": "PPL + Upper Lower (Hybrid Split)",
+    "description": "Combina el sistema Push Pull Legs con el entrenamiento de tren superior e inferior. Proporciona una distribución variada de los grupos musculares.",
+    "level": "Avanzado",
+    "frequency": "5 días",
+    "days": [
+      {
+        "title": "Lunes – Push",
+        "items": [
+          {
+            "name": "Press de pecho",
+            "catalogId": "0577",
+            "sets": 2,
+            "reps": "10",
+            "rest": 90,
+            "target": "Pectorales",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Press inclinado",
+            "catalogId": "0314",
+            "sets": 2,
+            "reps": "10-12",
+            "rest": 90,
+            "target": "Pectorales",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Elevaciones laterales",
+            "catalogId": "0334",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Deltoides",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Extensión de tríceps",
+            "catalogId": "0201",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Tríceps",
+            "equipment": "Polea"
+          }
+        ]
+      },
+      {
+        "title": "Martes – Pull",
+        "items": [
+          {
+            "name": "Jalón al pecho",
+            "catalogId": "2330",
+            "sets": 2,
+            "reps": "10",
+            "rest": 90,
+            "target": "Dorsales",
+            "equipment": "Polea"
+          },
+          {
+            "name": "Remo sentado",
+            "catalogId": "0861",
+            "sets": 2,
+            "reps": "10-12",
+            "rest": 90,
+            "target": "Espalda alta",
+            "equipment": "Polea"
+          },
+          {
+            "name": "Face pull",
+            "catalogId": null,
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Técnica supervisada",
+            "equipment": "Según la plantilla"
+          },
+          {
+            "name": "Curl de bíceps",
+            "catalogId": "0294",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Bíceps",
+            "equipment": "Mancuernas"
+          }
+        ]
+      },
+      {
+        "title": "Miércoles – Legs",
+        "items": [
+          {
+            "name": "Sentadilla goblet",
+            "catalogId": "1760",
+            "sets": 2,
+            "reps": "10",
+            "rest": 90,
+            "target": "Cuádriceps",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Prensa de piernas",
+            "catalogId": "0739",
+            "sets": 2,
+            "reps": "12",
+            "rest": 120,
+            "target": "Glúteos",
+            "equipment": "Máquina de trineo"
+          },
+          {
+            "name": "Curl femoral",
+            "catalogId": "0586",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Isquiotibiales",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Elevación de talones",
+            "catalogId": "1373",
+            "sets": 2,
+            "reps": "15",
+            "rest": 60,
+            "target": "Pantorrillas",
+            "equipment": "Peso corporal"
+          }
+        ]
+      },
+      {
+        "title": "Viernes – Upper",
+        "items": [
+          {
+            "name": "Press inclinado",
+            "catalogId": "0314",
+            "sets": 2,
+            "reps": "10",
+            "rest": 90,
+            "target": "Pectorales",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Remo en máquina",
+            "catalogId": "1350",
+            "sets": 2,
+            "reps": "10",
+            "rest": 90,
+            "target": "Espalda alta",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Press de hombros",
+            "catalogId": "0603",
+            "sets": 2,
+            "reps": "10",
+            "rest": 90,
+            "target": "Deltoides",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Curl martillo",
+            "catalogId": "0313",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Bíceps",
+            "equipment": "Mancuernas"
+          },
+          {
+            "name": "Extensión de tríceps",
+            "catalogId": "0201",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Tríceps",
+            "equipment": "Polea"
+          }
+        ]
+      },
+      {
+        "title": "Sábado – Lower",
+        "items": [
+          {
+            "name": "Puente de glúteos",
+            "catalogId": "3013",
+            "sets": 2,
+            "reps": "12",
+            "rest": 90,
+            "target": "Glúteos",
+            "equipment": "Peso corporal"
+          },
+          {
+            "name": "Zancadas con apoyo",
+            "catalogId": null,
+            "sets": 2,
+            "reps": "10 por pierna",
+            "rest": 90,
+            "target": "Técnica supervisada",
+            "equipment": "Según la plantilla"
+          },
+          {
+            "name": "Extensión de cuádriceps",
+            "catalogId": "0585",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Cuádriceps",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Curl femoral",
+            "catalogId": "0586",
+            "sets": 2,
+            "reps": "12",
+            "rest": 60,
+            "target": "Isquiotibiales",
+            "equipment": "Máquina de palanca"
+          },
+          {
+            "name": "Elevación de talones",
+            "catalogId": "1373",
+            "sets": 2,
+            "reps": "15",
+            "rest": 60,
+            "target": "Pantorrillas",
+            "equipment": "Peso corporal"
+          }
+        ]
+      }
+    ]
+  }
+]
