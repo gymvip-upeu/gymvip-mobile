@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 
 data class InboxUiState(
     val isLoading: Boolean = true,
+    val authoritativeUnreadCount: Long? = null,
     val items: List<InboxItem> = emptyList(),
     val archivedItems: List<InboxItem> = emptyList(),
     val archivedLoading: Boolean = false,
@@ -38,7 +39,8 @@ data class InboxUiState(
 class InboxViewModel(
     private val getInboxUseCase: GetInboxUseCase,
     private val accountId: String,
-    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
+    private val unreadCountLoader: (suspend (String) -> Result<Long>)? = null
 ) {
     private val _uiState = MutableStateFlow(InboxUiState())
     val uiState: StateFlow<InboxUiState> = _uiState.asStateFlow()
@@ -62,11 +64,12 @@ class InboxViewModel(
         refreshJob = scope.launch {
             _uiState.update { it.copy(isLoading = true) }
             val result = getInboxUseCase.refresh(accountId)
+            val count = unreadCountLoader?.invoke(accountId)?.getOrNull()
             _uiState.update { current ->
                 val items = result.getOrNull()?.filter { it.accountId == accountId } ?: current.items
                 val target = current.pushItemId
                 val found = target != null && items.any { it.id == target }
-                current.copy(items = items, isLoading = false, loadFailed = result.isFailure,
+                current.copy(items = items, authoritativeUnreadCount = count, isLoading = false, loadFailed = result.isFailure,
                     loadErrorMessage = result.exceptionOrNull()?.let(::describeInboxError),
                     openedItemId = if (found) target else null,
                     pushErrorMessage = when {
@@ -93,6 +96,7 @@ class InboxViewModel(
         scope.launch {
             _uiState.update { it.copy(readingId = itemId, readFailed = false, readErrorMessage = null) }
             val result = getInboxUseCase.markAsRead(accountId, itemId)
+            if (result.isSuccess) refresh()
             _uiState.update { it.copy(readingId = null, readFailed = result.isFailure,
                 readErrorMessage = result.exceptionOrNull()?.let(::describeInboxError)) }
         }

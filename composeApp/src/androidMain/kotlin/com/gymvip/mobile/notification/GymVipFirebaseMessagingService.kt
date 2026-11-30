@@ -6,6 +6,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.google.firebase.messaging.FirebaseMessagingService
@@ -31,12 +33,16 @@ class GymVipFirebaseMessagingService : FirebaseMessagingService() {
                     NotificationChannel(CHANNEL_ID, "Avisos operativos y seguridad", NotificationManager.IMPORTANCE_HIGH).apply {
                         description = "Accesos QR, vencimientos, pedidos y alertas operativas de cuenta"
                         lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
+                        setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
+                            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build())
                     }
                 )
                 manager.createNotificationChannel(
                     NotificationChannel(CHANNEL_PROMO_ID, "Promociones y novedades (Opt-in)", NotificationManager.IMPORTANCE_DEFAULT).apply {
                         description = "Beneficios grupales y campañas comerciales autorizadas por el socio"
                         lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
+                        setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
+                            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build())
                     }
                 )
             }
@@ -83,6 +89,8 @@ class GymVipFirebaseMessagingService : FirebaseMessagingService() {
                     }
                 )
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPriority(if (promo) NotificationCompat.PRIORITY_DEFAULT else NotificationCompat.PRIORITY_HIGH)
+                .setDefaults(NotificationCompat.DEFAULT_SOUND)
                 .setContentIntent(pending).setAutoCancel(true).setOnlyAlertOnce(true).build()
             return synchronized(PushDeviceRuntime.displayLock) { try {
                 if (!PushDeviceRuntime.matchesBinding(account, tag)) return@synchronized false

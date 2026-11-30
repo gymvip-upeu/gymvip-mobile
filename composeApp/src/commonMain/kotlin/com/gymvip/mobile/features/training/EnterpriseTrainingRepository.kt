@@ -32,6 +32,37 @@ class EnterpriseTrainingRepository(
         writePref(accountId, "active_workout_json", draft?.let { json.encodeToString(it) }.orEmpty())
     }
 
+    /** Cuenta-scoped local preference used only to prefill the next session's weight controls. */
+    fun lastWeightKg(accountId: String, exerciseId: String?, exerciseName: String): Double? {
+        val key = lastWeightPreferenceKey(exerciseId, exerciseName)
+        return readPref(accountId, key)?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 }
+    }
+
+    fun rememberLastWorkoutWeights(accountId: String, sets: List<WorkoutSetPayload>): List<WorkoutSetPayload> {
+        val newRecords = mutableListOf<WorkoutSetPayload>()
+        sets.groupBy { lastWeightPreferenceKey(it.exerciseId, it.exerciseName) }.forEach { (key, rows) ->
+            val latest = rows.lastOrNull()
+            latest?.weightKg?.takeIf { it.isFinite() && it >= 0.0 }?.let { weight ->
+                writePref(accountId, key, weight.toString())
+            }
+            rows.maxByOrNull { it.weightKg }?.takeIf { it.weightKg.isFinite() && it.weightKg >= 0.0 }?.let { bestSet ->
+                val bestKey = "${key}_best"
+                val previousBest = readPref(accountId, bestKey)?.toDoubleOrNull() ?: -1.0
+                if (bestSet.weightKg > previousBest) {
+                    writePref(accountId, bestKey, bestSet.weightKg.toString())
+                    newRecords.add(bestSet)
+                }
+            }
+        }
+        return newRecords
+    }
+
+    private fun lastWeightPreferenceKey(exerciseId: String?, exerciseName: String): String {
+        val stableId = exerciseId?.takeIf(String::isNotBlank) ?: exerciseName
+        val safeId = stableId.lowercase().map { if (it.isLetterOrDigit()) it else '_' }.joinToString("").take(64)
+        return "workout_last_weight_$safeId"
+    }
+
     internal fun hasQueuedWorkout(accountId: String, syncId: String): Boolean =
         loadPendingWorkouts(accountId).any { it.clientSyncId == syncId }
 

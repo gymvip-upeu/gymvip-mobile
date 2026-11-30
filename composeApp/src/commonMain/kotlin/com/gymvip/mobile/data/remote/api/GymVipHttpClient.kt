@@ -88,8 +88,8 @@ object GymVipHttpClient {
                         val target = request.url.build()
                         val expectedAccount = request.attributes.getOrNull(expectedAccountId)
                         val path = target.encodedPath
-                        val publicRead = request.method == io.ktor.http.HttpMethod.Get &&
-                            (path.startsWith("/api/v1/public/") ||
+                        val publicRead = path.startsWith("/api/v1/public/") || request.method == io.ktor.http.HttpMethod.Get &&
+                            (path == "/api/v1/legal/documents" ||
                                 (path == "/api/v1/group-promotions" && target.parameters["onlyActive"] != "false") ||
                                 (path.startsWith("/api/v1/gyms/") && path.endsWith("/reviews")))
                         if (expectedAccount != null) {
