@@ -161,7 +161,7 @@ private fun StaffOrders(api:StaffApi,capabilities:AccountCapabilities) {
     if(selected!=null) AlertDialog(onDismissRequest={if(!state.busy)selected=null},title={Text(when(action){"approve-payment"->"Verificar pago";"reject-payment"->"Rechazar comprobante";"deliver"->"Entregar pedido";else->"Pedido listo"})},
         text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
             Text(selected!!.field("orderNumber")+" · "+selected!!.field("clientName"))
-            if(action=="approve-payment") StaffField("Monto recibido (S/)",amount,{amount=it.filter{ch->ch.isDigit()||ch=='.'||ch==','}},max=12)
+            if(action=="approve-payment") StaffField("Monto recibido (S/)",amount,{amount=normalizeStaffCurrencyInput(it)},decimal=true,max=12)
             if(action!="ready-for-pickup") StaffField("Observación o motivo",note,{note=it},max=500)
             if(action=="deliver")Text("Verifica la identidad del titular y los productos antes de confirmar.")
             state.error?.let{Text(it,color=MaterialTheme.colorScheme.error)}

@@ -151,7 +151,7 @@ private fun StaffReports(api:StaffApi,capabilities:AccountCapabilities) {
     val saveReport=rememberReportSaver()
     val labels=mapOf("memberRegistrations" to "Altas de socios","attendance" to "Asistencias","plansAssigned" to "Planes asignados","expirations" to "Vigencias por vencer","membershipPaymentsPen" to "Cobros de membresía (S/)","supplementOrders" to "Pedidos","supplementUnits" to "Unidades vendidas","lowStock" to "Productos con stock bajo","promotions" to "Promociones","announcements" to "Avisos publicados")
     StaffPage("Reportes de sede","Consulta el período que necesitas supervisar",state){
-        StaffField("Desde (AAAA-MM-DD)",from,{from=it},max=10);StaffField("Hasta (AAAA-MM-DD)",to,{to=it},max=10)
+        StaffField("Desde (AAAA-MM-DD)",from,{from=it},date=true,max=10);StaffField("Hasta (AAAA-MM-DD)",to,{to=it},date=true,max=10)
         Button(onClick={if(runCatching{val a=LocalDate.parse(from);val b=LocalDate.parse(to);require(a<=b)}.isFailure){state.error="Revisa el rango de fechas."}else{range=from to to;state.revision++}}){Text("Consultar período")}
         val metrics=(state.data as? JsonObject)?.get("metrics") as? JsonObject
         if(metrics!=null) StaffPanel {metrics.forEach{(field,value)->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(labels[field]?:field,Modifier.weight(1f));Text((value as JsonPrimitive).content,fontWeight=FontWeight.Bold)}}}

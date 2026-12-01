@@ -16,6 +16,9 @@ import com.gymvip.mobile.domain.model.sanitizeContactPhone
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.*
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.Clock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import io.ktor.http.encodeURLParameter
 
 @Composable
@@ -74,17 +77,18 @@ private fun StaffMemberForm(api: StaffApi, initial: JsonElement?,onDone:()->Unit
     StaffPage(if(initial==null) "Registrar socio" else "Actualizar ficha","Completa los datos del titular",state) {
         StaffField("Nombres",first,{first=sanitizePersonName(it)},max=100)
         StaffField("Apellidos",last,{last=sanitizePersonName(it)},max=100)
-        if(initial==null) StaffField("Nacimiento (AAAA-MM-DD)",birth,{birth=it},max=10)
+        if(initial==null) StaffField("Nacimiento (AAAA-MM-DD)",birth,{birth=it},date=true,max=10)
         StaffChoice("Documento",listOf("DNI" to "DNI","CARNET_EXTRANJERIA" to "Carné de extranjería","PASAPORTE" to "Pasaporte"),docType,{docType=it;doc=""})
         StaffField("Número de documento",doc,{doc=it},numeric=docType=="DNI",max=if(docType=="DNI")8 else 30)
         StaffField("Correo electrónico (opcional)",email,{email=it},max=150)
         StaffField("Celular (opcional)",phone,{phone=sanitizeContactPhone(it)},max=20)
         Button(enabled=!state.busy,onClick={
             val nameValid=isValidPersonName(first) && isValidPersonName(last)
-            val birthValid=initial!=null || runCatching{LocalDate.parse(birth)}.isSuccess
+            val today=Clock.System.now().toLocalDateTime(TimeZone.of("America/Lima")).date
+            val birthValid=initial!=null || runCatching{LocalDate.parse(birth).also{require(it<=today)}}.isSuccess
             val docValid=if(docType=="DNI")doc.matches(Regex("[0-9]{8}")) else doc.matches(Regex("[A-Za-z0-9-]{4,30}"))
             val emailValid=email.isBlank() || email.matches(Regex("[^@ ]+@[^@ ]+[.][^@ ]+"))
-            if(!nameValid || !birthValid || !docValid || !emailValid || !isValidContactPhone(phone)) {state.error="Revisa nombres, documento, fecha, correo y celular. El DNI debe tener 8 números.";return@Button}
+            if(!nameValid || !birthValid || !docValid || !emailValid || !isValidContactPhone(phone)) {state.error="Revisa nombres, documento, correo y celular. La fecha debe ser válida y no futura; el DNI debe tener 8 números.";return@Button}
             staffMutation(state,scope,"Ficha guardada") {
                 val body=buildJsonObject {
                     put("firstName",first.trim());put("lastName",last.trim());put("countryCode",document?.field("countryCode")?.ifBlank{"PE"} ?: "PE")

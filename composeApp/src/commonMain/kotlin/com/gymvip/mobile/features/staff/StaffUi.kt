@@ -83,10 +83,43 @@ internal fun StaffPanel(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 @Composable
-internal fun StaffField(label: String,value: String,onChange: (String)->Unit,numeric: Boolean=false,max: Int=150) {
-    OutlinedTextField(value,{onChange((if(numeric) it.filter(Char::isDigit) else it).take(max))},
+internal fun StaffField(label: String,value: String,onChange: (String)->Unit,numeric: Boolean=false,decimal: Boolean=false,date: Boolean=false,max: Int=150) {
+    OutlinedTextField(value,{input ->
+        val normalized = when {
+            date -> normalizeStaffDateInput(input)
+            numeric -> input.filter(Char::isDigit)
+            else -> input
+        }
+        onChange(normalized.take(max))
+    },
         label={Text(label)},modifier=Modifier.fillMaxWidth(),singleLine=true,
-        keyboardOptions=KeyboardOptions(keyboardType=if(numeric) KeyboardType.Number else if(label.contains("correo",ignoreCase=true)) KeyboardType.Email else KeyboardType.Text,autoCorrectEnabled=false))
+        keyboardOptions=KeyboardOptions(keyboardType=when {
+            numeric || date -> KeyboardType.Number
+            decimal -> KeyboardType.Decimal
+            label.contains("correo",ignoreCase=true) -> KeyboardType.Email
+            label.contains("celular",ignoreCase=true) || label.contains("teléfono",ignoreCase=true) -> KeyboardType.Phone
+            else -> KeyboardType.Text
+        },autoCorrectEnabled=false))
+}
+
+internal fun normalizeStaffCurrencyInput(value: String): String {
+    val normalized = value.replace(',', '.').filter { it.isDigit() || it == '.' }
+    val separator = normalized.indexOf('.')
+    return if (separator < 0) {
+        normalized.take(10)
+    } else {
+        normalized.substring(0, separator).take(10) + "." +
+            normalized.substring(separator + 1).filter(Char::isDigit).take(2)
+    }
+}
+
+internal fun normalizeStaffDateInput(value: String): String {
+    val digits = value.filter(Char::isDigit).take(8)
+    return when {
+        digits.length <= 4 -> digits
+        digits.length <= 6 -> "${digits.take(4)}-${digits.drop(4)}"
+        else -> "${digits.take(4)}-${digits.substring(4, 6)}-${digits.drop(6)}"
+    }
 }
 @Composable
 internal fun StaffChoice(label: String, options: List<Pair<String,String>>,value: String,onChange:(String)->Unit) {
