@@ -3,6 +3,12 @@ package com.gymvip.mobile.features.journal
 import kotlinx.datetime.*
 import kotlinx.serialization.Serializable
 
+internal fun journalWordCount(text: String): Int = Regex("\\S+").findAll(text).count()
+internal fun acceptJournalText(previous: String, candidate: String): String =
+    if (candidate.length <= 10000 && (journalWordCount(candidate) <= 100 ||
+            journalWordCount(previous) > 100 && candidate.length < previous.length &&
+                journalWordCount(candidate) <= journalWordCount(previous))) candidate else previous
+
 @Serializable
 data class JournalExercise(val name: String, val sets: Int, val reps: Int, val kg: Double)
 
@@ -39,7 +45,7 @@ fun validateJournal(entry: JournalEntry, today: LocalDate = journalToday()): Lis
     if (entry.durationMinutes !in 1..1440) add("La duración debe estar entre 1 minuto y 24 horas.")
     if (entry.type !in listOf("Fuerza", "Cardio", "Clase", "Otro")) add("Selecciona un tipo de entrenamiento.")
     if (entry.energy !in 1..5 || entry.effort !in 1..5) add("Energía y esfuerzo deben estar entre 1 y 5.")
-    if (listOf(entry.whatIDid, entry.howIFelt, entry.whyGoal, entry.notes).any { it.length > 1000 }) add("Cada texto admite hasta 1000 caracteres.")
+    if (listOf(entry.whatIDid, entry.howIFelt, entry.whyGoal, entry.notes).any { it.length > 10000 }) add("Una de las notas es demasiado extensa.")
     if (entry.exercises.size > 30 || entry.exercises.any { it.name.isBlank() || it.name.length > 100 || it.sets !in 1..100 || it.reps !in 1..1000 || !it.kg.isFinite() || it.kg !in 0.0..1000.0 })
         add("Revisa los ejercicios: nombre, series y repeticiones positivos, y peso entre 0 y 1000 kg.")
 }
