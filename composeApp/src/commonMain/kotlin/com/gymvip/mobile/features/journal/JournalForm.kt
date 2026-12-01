@@ -19,13 +19,17 @@ import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
-import kotlin.random.Random
 
 private data class ExerciseDraft(val name: String = "", val sets: String = "3", val reps: String = "10", val kg: String = "0")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun JournalForm(initial: JournalEntry?, defaultDate: String, routines: List<WorkoutRoutineDto>, saving: Boolean, onCancel: () -> Unit, onSave: (JournalEntry) -> Unit) {
+    val identitySaver = listSaver<JournalDraftIdentity, String>(
+        save = { listOf(it.id, it.clientSyncId, it.createdAt) },
+        restore = { JournalDraftIdentity(it[0], it[1], it[2]) }
+    )
+    val draftIdentity = rememberSaveable(initial?.id, saver = identitySaver) { JournalDraftIdentity.forEntry(initial) }
     var date by rememberSaveable { mutableStateOf(initial?.date ?: defaultDate) }
     var time by rememberSaveable { mutableStateOf(initial?.startTime ?: Clock.System.now().toLocalDateTime(journalZone()).time.toString().take(5)) }
     var hours by rememberSaveable { mutableStateOf(((initial?.durationMinutes ?: 0) / 60).toString()) }
@@ -59,7 +63,7 @@ internal fun JournalForm(initial: JournalEntry?, defaultDate: String, routines: 
     )
     LaunchedEffect(timerStart) { while (timerStart != null) { elapsed = timerElapsedMillis(timerStart, accumulated, Clock.System.now().toEpochMilliseconds()); delay(250) } }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("¿Cómo te fue hoy?", style = MaterialTheme.typography.headlineSmall)
+        Text(if (initial == null) "Tu registro del día" else "Editar registro", style = MaterialTheme.typography.headlineSmall)
         Text("Registra tu experiencia a tu ritmo. Los campos de ejercicios y notas son opcionales.")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.weight(1f)) { Text("Fecha · $date") }
@@ -85,8 +89,7 @@ internal fun JournalForm(initial: JournalEntry?, defaultDate: String, routines: 
         Text("El cronómetro redondea la duración al siguiente minuto al detenerlo.", style = MaterialTheme.typography.bodySmall)
         Text("Tipo de entrenamiento", style = MaterialTheme.typography.titleMedium)
         JournalTypePicker(type) { type = it }
-        Text("Músculos trabajados", style = MaterialTheme.typography.titleMedium)
-        JournalChips(listOf("Pecho", "Espalda", "Piernas", "Hombros", "Brazos", "Core", "Cuerpo completo"), muscles) { muscles = if (it in muscles) muscles - it else muscles + it }
+        JournalSelection("Músculos trabajados", listOf("Pecho", "Espalda", "Piernas", "Hombros", "Brazos", "Core", "Cuerpo completo").map { it to it }, muscles.toSet(), true) { muscles = it.toList() }
         JournalRating("Energía", energy) { energy = it }; JournalRating("Esfuerzo percibido", effort) { effort = it }
         Text("Ejercicios opcionales", style = MaterialTheme.typography.titleMedium)
         exercises.forEachIndexed { index, draft ->
@@ -104,18 +107,12 @@ internal fun JournalForm(initial: JournalEntry?, defaultDate: String, routines: 
         OutlinedButton(onClick = { exercises = exercises + ExerciseDraft() }, enabled = exercises.size < 30) { Text("Agregar ejercicio") }
         JournalTextField("Qué hice", what) { what = it }; JournalTextField("Cómo me sentí", feeling) { feeling = it }
         JournalTextField("Por qué / objetivo de hoy", goal) { goal = it }; JournalTextField("Notas libres", notes) { notes = it }
-        Text("Rutina vinculada (opcional)", style = MaterialTheme.typography.titleMedium)
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = routineId == null, onClick = { routineId = null }, label = { Text("Sin vínculo") })
-            routines.forEach { routine -> FilterChip(selected = routineId == routine.id, onClick = { routineId = routine.id }, label = { Text(routine.title) }) }
-        }
-        if (routines.isEmpty()) Text("Las rutinas aparecerán cuando estén disponibles en Entreno.", style = MaterialTheme.typography.bodySmall)
+        JournalSelection("Rutina vinculada (opcional)", routines.map { it.id to it.title }, setOfNotNull(routineId), false) { routineId = it.firstOrNull() }
         errors.forEach { Text(it, color = MaterialTheme.colorScheme.error) }
         Button(enabled = !saving && timerStart == null, onClick = {
             val now = Clock.System.now().toString()
-            val id = initial?.id ?: "journal-${Clock.System.now().toEpochMilliseconds()}-${Random.nextLong().toString(16)}"
-            val entry = JournalEntry(id, initial?.clientSyncId ?: id, date, time, (hours.toIntOrNull() ?: 0) * 60 + (minutes.toIntOrNull() ?: 0), type, muscles,
-                exercises.map { JournalExercise(it.name.trim(), it.sets.toIntOrNull() ?: 0, it.reps.toIntOrNull() ?: 0, it.kg.replace(',', '.').toDoubleOrNull() ?: Double.NaN) }, energy, effort, what, feeling, goal, notes, routineId, initial?.createdAt ?: now, now)
+            val entry = JournalEntry(draftIdentity.id, draftIdentity.clientSyncId, date, time, (hours.toIntOrNull() ?: 0) * 60 + (minutes.toIntOrNull() ?: 0), type, muscles,
+                exercises.map { JournalExercise(it.name.trim(), it.sets.toIntOrNull() ?: 0, it.reps.toIntOrNull() ?: 0, it.kg.replace(',', '.').toDoubleOrNull() ?: Double.NaN) }, energy, effort, what, feeling, goal, notes, routineId, draftIdentity.createdAt, now)
             errors = validateJournal(entry) + if (minutes.toIntOrNull() !in 0..59 || hours.toIntOrNull() == null) listOf("Revisa las horas y los minutos (0–59).") else emptyList()
             if (errors.isEmpty()) onSave(entry)
         }, modifier = Modifier.fillMaxWidth()) { Text(if (initial == null) "Guardar registro" else "Guardar cambios") }
@@ -144,7 +141,7 @@ internal fun JournalForm(initial: JournalEntry?, defaultDate: String, routines: 
 
 @Composable
 private fun JournalTextField(label: String, value: String, onChange: (String) -> Unit) {
-    OutlinedTextField(value, { onChange(it.take(1000)) }, label = { Text(label) }, supportingText = { Text("${value.length}/1000") }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 5)
+    JournalNoteEditor(label, value, onChange)
 }
 
 @Composable

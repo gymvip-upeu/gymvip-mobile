@@ -42,6 +42,11 @@ class JournalRepository(private val database: GymVipDatabase) {
         database.transaction {
             val all = entries(accountId)
             val old = all.firstOrNull { it.id == entry.id }
+            val notes = listOf(entry.whatIDid, entry.howIFelt, entry.whyGoal, entry.notes)
+            val oldNotes = old?.let { listOf(it.whatIDid, it.howIFelt, it.whyGoal, it.notes) }
+            require(notes.withIndex().all { (index, text) -> journalWordCount(text) <= 100 || text == oldNotes?.get(index) }) {
+                "Cada nota nueva o modificada admite hasta 100 palabras. Los textos anteriores se conservan."
+            }
             val saved = entry.copy(clientSyncId = old?.clientSyncId ?: entry.clientSyncId, createdAt = old?.createdAt ?: entry.createdAt)
             require(all.none { it.id != saved.id && it.clientSyncId == saved.clientSyncId }) { "Este registro ya está guardado." }
             database.gymVipDatabaseQueries.upsertPreference(accountId, key, json.encodeToString(all.filterNot { it.id == entry.id } + saved))
