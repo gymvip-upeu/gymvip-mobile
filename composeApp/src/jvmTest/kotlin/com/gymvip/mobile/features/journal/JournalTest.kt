@@ -89,7 +89,17 @@ class JournalTest {
         val today=LocalDate.parse("2026-11-25")
         assertTrue(validateJournal(entry(),today).isEmpty())
         assertTrue(validateJournal(entry("2026-11-26"),today).isNotEmpty())
-        assertTrue(validateJournal(entry().copy(startTime="30:80",durationMinutes=0,energy=6,notes="x".repeat(1001),exercises=listOf(JournalExercise("",0,0,Double.NaN))),today).size >= 5)
+        assertTrue(validateJournal(entry().copy(startTime="30:80",durationMinutes=0,energy=6,notes="x".repeat(10001),exercises=listOf(JournalExercise("",0,0,Double.NaN))),today).size >= 5)
+    }
+    @Test fun validationPreservesHistoricalTextAndEnforcesTheStorageBoundary() {
+        val today = LocalDate.parse("2026-11-25")
+        // The editor limits new text by words; storage must retain historical notes.
+        val historicalNotes = "Nota historica ".repeat(100)
+        assertTrue(historicalNotes.length > 1000)
+        assertTrue(validateJournal(entry().copy(notes = historicalNotes), today).isEmpty())
+        assertTrue(validateJournal(entry().copy(notes = "x".repeat(10000)), today).isEmpty())
+        val oversized = validateJournal(entry().copy(notes = "x".repeat(10001)), today)
+        assertEquals(listOf("Una de las notas es demasiado extensa."), oversized)
     }
     @Test fun repositoryIsolatesAccountsAndDoesNotModifyTrainingOrSchema() = runTest {
         val driver=JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
