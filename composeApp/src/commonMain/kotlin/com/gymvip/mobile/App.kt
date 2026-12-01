@@ -653,6 +653,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                 val accountId = authState.authenticatedProfile?.accountId ?: "unknown_account"
                 val userRoles = authState.authenticatedProfile?.roles.orEmpty()
                 val capabilities = com.gymvip.mobile.domain.model.AccountCapabilities(userRoles, authState.authenticatedProfile?.permissions)
+                var requestedStaffOperationsSection by remember(accountId) { mutableStateOf<String?>(null) }
                 val isClient = capabilities.isClient
                 val isStaff = !isClient
                 val isExecutive = userRoles.any { it == "ADMIN" || it == "SUPER_ADMIN" || it == "ADMIN_EMPRESA" || it == "GERENTE" || it == "GERENTE_GENERAL" || it == "GERENTE_SEDE" }
@@ -667,6 +668,10 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                         currentDestination = NavDestination.Main(tab)
                         com.gymvip.mobile.telemetry.VipAnalyticsTracker.logScreenView(tab.name)
                     }
+                }
+                val openStaffOperations: (String?) -> Unit = { section ->
+                    requestedStaffOperationsSection = section
+                    selectTab(MainTab.STAFF_OPERATIONS)
                 }
 
                 LaunchedEffect(preferencesState.showGuides, authState.isAuthenticated) {
@@ -822,13 +827,18 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                                     com.gymvip.mobile.features.staff.StaffMembersScreen(AppContainer.staffApi, capabilities)
                                 }
                                 MainTab.STAFF_OPERATIONS -> if (capabilities.isBranchOperator) androidx.compose.runtime.key(accountId) {
-                                    com.gymvip.mobile.features.staff.StaffOperationsScreen(AppContainer.staffApi, capabilities)
+                                    com.gymvip.mobile.features.staff.StaffOperationsScreen(
+                                        AppContainer.staffApi,
+                                        capabilities,
+                                        initialSection = requestedStaffOperationsSection,
+                                        onInitialSectionConsumed = { requestedStaffOperationsSection = null }
+                                    )
                                 }
                                 MainTab.STAFF_MANAGEMENT -> if (capabilities.canManageBranch) androidx.compose.runtime.key(accountId) {
                                     com.gymvip.mobile.features.staff.StaffManagementScreen(AppContainer.staffApi, capabilities, authState.authenticatedProfile?.branchId.orEmpty())
                                 }
                                 MainTab.HOME -> if (capabilities.isBranchOperator) androidx.compose.runtime.key(accountId) {
-                                    com.gymvip.mobile.features.staff.StaffHomeScreen(AppContainer.staffApi, capabilities, userRoles, selectTab)
+                                    com.gymvip.mobile.features.staff.StaffHomeScreen(AppContainer.staffApi, capabilities, userRoles, selectTab, openStaffOperations)
                                 } else HomeScreen(
                                     viewModel = homeViewModel,
                                     accountId = accountId,

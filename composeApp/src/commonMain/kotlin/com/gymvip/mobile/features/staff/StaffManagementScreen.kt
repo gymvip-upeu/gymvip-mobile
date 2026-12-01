@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -21,6 +22,13 @@ import kotlin.random.Random
 fun StaffManagementScreen(api:StaffApi,capabilities:AccountCapabilities,branchId:String) {
     val options=buildList {if(capabilities.permits("employees.read"))add("Personal");if(capabilities.permits("supplements.stock.read"))add("Inventario");if(capabilities.permits("reports.read"))add("Reportes")}
     var section by remember{mutableStateOf(options.firstOrNull().orEmpty())}
+    if(options.isEmpty()) {
+        val state=remember { StaffState(canReload=false).apply{loading=false} }
+        StaffPage("Gestión no disponible","Tu cuenta todavía no tiene permisos de administración de sede",state) {
+            Text("Solicita al administrador que revise los permisos asignados a tu usuario.",color=MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        return
+    }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.padding(horizontal=16.dp)){StaffSections(options,section,{section=it})}
         key(section){when(section){"Personal"->StaffTeam(api,capabilities);"Inventario"->StaffInventory(api,capabilities,branchId);"Reportes"->StaffReports(api,capabilities)}}
@@ -31,12 +39,24 @@ private fun StaffTeam(api:StaffApi,capabilities:AccountCapabilities) {
     val state=staffState(Unit){api.get("accounts")};val scope=rememberCoroutineScope()
     var roles by remember{mutableStateOf<List<JsonElement>>(emptyList())}
     var selected by remember{mutableStateOf<JsonElement?>(null)};var form by remember{mutableStateOf(false)}
+    var teamQuery by remember{mutableStateOf("")};var selectedRole by remember{mutableStateOf("Todos")}
     var first by remember{mutableStateOf("")};var last by remember{mutableStateOf("")};var email by remember{mutableStateOf("")};var phone by remember{mutableStateOf("")}
     var password by remember{mutableStateOf("")};var role by remember{mutableStateOf("RECEPCION")}
     LaunchedEffect(Unit){try{roles=api.get("rbac/assignable-roles").rows()}catch(e:Exception){state.error=staffError(e)}}
     StaffPage("Equipo de sede","Personal asignado y funciones autorizadas",state){
+        StaffField("Buscar por nombre, correo o función",teamQuery,{teamQuery=it})
+        val roleLabels=listOf("Todos")+roles.map{it.field("displayName")}.filter{it.isNotBlank()}.distinct()
+        if(roleLabels.size>1)StaffSections(roleLabels,selectedRole,{selectedRole=it})
         if(capabilities.permits("employees.create"))Button(onClick={selected=null;first="";last="";email="";phone="";password="";role=roles.firstOrNull()?.field("code")?:"RECEPCION";form=true}){Text("Registrar colaborador")}
-        state.data.rows().forEach { member ->
+        val visibleTeam=state.data.rows().filter { member ->
+            val memberRoles=(member as? JsonObject)?.get("roles")?.rows()?.map{(it as JsonPrimitive).content}.orEmpty()
+            val roleFilter=roles.firstOrNull{it.field("displayName")==selectedRole}?.field("code")
+            val roleNames=roles.filter{it.field("code") in memberRoles}.joinToString(" "){it.field("displayName")}
+            val searchable=listOf(member.field("firstName"),member.field("lastName"),member.field("email"),roleNames).joinToString(" ")
+            (teamQuery.isBlank() || searchable.contains(teamQuery.trim(),ignoreCase=true)) && (selectedRole=="Todos" || roleFilter in memberRoles)
+        }
+        if(!state.loading)Text("${visibleTeam.size} ${if(visibleTeam.size==1) "colaborador" else "colaboradores"}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        visibleTeam.forEach { member ->
             val memberRoles=(member as? JsonObject)?.get("roles")?.rows()?.map{(it as JsonPrimitive).content}.orEmpty()
             StaffPanel {
                 Text((member.field("firstName")+" "+member.field("lastName")).trim().ifBlank{member.field("email")},style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
@@ -44,7 +64,7 @@ private fun StaffTeam(api:StaffApi,capabilities:AccountCapabilities) {
                 if(memberRoles.all{code->roles.any{it.field("code")==code}} && capabilities.permits("employees.assign_role"))OutlinedButton(onClick={selected=member;first=member.field("firstName");last=member.field("lastName");email=member.field("email");phone=member.field("phone");role=memberRoles.firstOrNull().orEmpty();form=true}){Text("Editar colaborador")}
             }
         }
-        if(state.data.rows().isEmpty())StaffEmpty(state,"No hay colaboradores asignados.")
+        if(visibleTeam.isEmpty())StaffEmpty(state,if(teamQuery.isNotBlank() || selectedRole!="Todos")"No hay colaboradores que coincidan con esos filtros." else "No hay colaboradores asignados.")
     }
     if(form) AlertDialog(onDismissRequest={if(!state.busy)form=false},title={Text(if(selected==null)"Nuevo colaborador" else "Editar colaborador")},text={
         Column(Modifier.heightIn(max=440.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
@@ -76,8 +96,26 @@ private fun StaffInventory(api:StaffApi,capabilities:AccountCapabilities,branchI
     val state=staffState(Unit){api.get("supplements/stock")};val scope=rememberCoroutineScope()
     var selected by remember{mutableStateOf<JsonElement?>(null)};var movement by remember{mutableStateOf("ENTRADA")}
     var quantity by remember{mutableStateOf("")};var reason by remember{mutableStateOf("")};var requestId by remember{mutableStateOf("")}
+    var stockFilter by remember{mutableStateOf("Todos")}
+    val products=state.data.rows()
+    val outOfStock=products.count{it.field("isOutOfStock")=="true"}
+    val lowStock=products.count{it.field("isLowStock")=="true" && it.field("isOutOfStock")!="true"}
+    val visibleProducts=when(stockFilter){
+        "Por reponer"->products.filter{it.field("isLowStock")=="true" && it.field("isOutOfStock")!="true"}
+        "Agotados"->products.filter{it.field("isOutOfStock")=="true"}
+        else->products
+    }
     StaffPage("Inventario","Existencias y movimientos de tu sede",state){
-        state.data.rows().forEach { item -> StaffPanel {
+        if(!state.loading && state.error==null) StaffPanel {
+            Text("Estado del inventario",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                Column { Text("${products.size}",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Productos",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
+                Column(horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally) { Text("$lowStock",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,color=if(lowStock>0)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary);Text("Por reponer",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
+                Column(horizontalAlignment=Alignment.End) { Text("$outOfStock",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,color=if(outOfStock>0)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary);Text("Agotados",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        }
+        if(!state.loading && state.error==null)StaffSections(listOf("Todos","Por reponer","Agotados"),stockFilter,{stockFilter=it})
+        visibleProducts.forEach { item -> StaffPanel {
             Text(item.field("name"),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
             Text(item.field("brand")+" · "+item.field("presentation"),style=MaterialTheme.typography.bodySmall)
             Text("Stock: ${item.field("currentStock")} unidades · Mínimo: ${item.field("minStock")}",color=MaterialTheme.colorScheme.primary)
@@ -85,7 +123,7 @@ private fun StaffInventory(api:StaffApi,capabilities:AccountCapabilities,branchI
             else if(item.field("isLowStock")=="true")Text("Reposición necesaria",color=MaterialTheme.colorScheme.error)
             if(capabilities.permits("supplements.stock.adjust"))OutlinedButton(onClick={selected=item;quantity="";reason="";movement="ENTRADA";requestId=randomRequestId()}){Text("Registrar movimiento")}
         } }
-        if(state.data.rows().isEmpty())StaffEmpty(state,"No hay suplementos atribuidos a esta sede.")
+        if(visibleProducts.isEmpty())StaffEmpty(state,when(stockFilter){"Por reponer"->"No hay productos que requieran reposición.";"Agotados"->"No hay productos agotados.";else->"No hay suplementos atribuidos a esta sede."})
     }
     if(selected!=null)AlertDialog(onDismissRequest={if(!state.busy)selected=null},title={Text("Movimiento de stock")},text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
         Text(selected!!.field("name"));StaffChoice("Tipo",listOf("ENTRADA" to "Entrada","SALIDA" to "Salida"),movement,{movement=it})

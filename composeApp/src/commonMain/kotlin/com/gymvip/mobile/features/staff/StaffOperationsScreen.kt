@@ -16,7 +16,7 @@ import kotlinx.serialization.json.*
 import io.ktor.http.encodeURLParameter
 
 @Composable
-fun StaffOperationsScreen(api:StaffApi,capabilities:AccountCapabilities) {
+fun StaffOperationsScreen(api:StaffApi,capabilities:AccountCapabilities,initialSection:String?=null,onInitialSectionConsumed:()->Unit={}) {
     val options=buildList {
         if(capabilities.permits("attendance.manage"))add("Asistencia")
         if(capabilities.permits("orders.dispatch"))add("Pedidos")
@@ -25,7 +25,20 @@ fun StaffOperationsScreen(api:StaffApi,capabilities:AccountCapabilities) {
         if(capabilities.permits("communications.drafts"))add("Avisos")
         if(capabilities.permits("facilities.update_status"))add("Áreas")
     }
-    var section by remember { mutableStateOf(options.firstOrNull().orEmpty()) }
+    var section by remember { mutableStateOf(initialSection?.takeIf{it in options} ?: options.firstOrNull().orEmpty()) }
+    LaunchedEffect(initialSection) {
+        if(initialSection!=null) {
+            section=initialSection.takeIf{it in options} ?: options.firstOrNull().orEmpty()
+            onInitialSectionConsumed()
+        }
+    }
+    if(options.isEmpty()) {
+        val state=remember { StaffState(canReload=false).apply{loading=false} }
+        StaffPage("Operación no disponible","Tu cuenta todavía no tiene permisos para estas tareas",state) {
+            Text("Solicita al responsable de sede que revise los permisos asignados a tu usuario.",color=MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        return
+    }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.padding(horizontal=16.dp)) { StaffSections(options,section,{section=it}) }
         key(section) { when(section) {
