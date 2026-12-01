@@ -19,13 +19,17 @@ import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
-import kotlin.random.Random
 
 private data class ExerciseDraft(val name: String = "", val sets: String = "3", val reps: String = "10", val kg: String = "0")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun JournalForm(initial: JournalEntry?, defaultDate: String, routines: List<WorkoutRoutineDto>, saving: Boolean, onCancel: () -> Unit, onSave: (JournalEntry) -> Unit) {
+    val identitySaver = listSaver<JournalDraftIdentity, String>(
+        save = { listOf(it.id, it.clientSyncId, it.createdAt) },
+        restore = { JournalDraftIdentity(it[0], it[1], it[2]) }
+    )
+    val draftIdentity = rememberSaveable(initial?.id, saver = identitySaver) { JournalDraftIdentity.forEntry(initial) }
     var date by rememberSaveable { mutableStateOf(initial?.date ?: defaultDate) }
     var time by rememberSaveable { mutableStateOf(initial?.startTime ?: Clock.System.now().toLocalDateTime(journalZone()).time.toString().take(5)) }
     var hours by rememberSaveable { mutableStateOf(((initial?.durationMinutes ?: 0) / 60).toString()) }
@@ -107,9 +111,8 @@ internal fun JournalForm(initial: JournalEntry?, defaultDate: String, routines: 
         errors.forEach { Text(it, color = MaterialTheme.colorScheme.error) }
         Button(enabled = !saving && timerStart == null, onClick = {
             val now = Clock.System.now().toString()
-            val id = initial?.id ?: "journal-${Clock.System.now().toEpochMilliseconds()}-${Random.nextLong().toString(16)}"
-            val entry = JournalEntry(id, initial?.clientSyncId ?: id, date, time, (hours.toIntOrNull() ?: 0) * 60 + (minutes.toIntOrNull() ?: 0), type, muscles,
-                exercises.map { JournalExercise(it.name.trim(), it.sets.toIntOrNull() ?: 0, it.reps.toIntOrNull() ?: 0, it.kg.replace(',', '.').toDoubleOrNull() ?: Double.NaN) }, energy, effort, what, feeling, goal, notes, routineId, initial?.createdAt ?: now, now)
+            val entry = JournalEntry(draftIdentity.id, draftIdentity.clientSyncId, date, time, (hours.toIntOrNull() ?: 0) * 60 + (minutes.toIntOrNull() ?: 0), type, muscles,
+                exercises.map { JournalExercise(it.name.trim(), it.sets.toIntOrNull() ?: 0, it.reps.toIntOrNull() ?: 0, it.kg.replace(',', '.').toDoubleOrNull() ?: Double.NaN) }, energy, effort, what, feeling, goal, notes, routineId, draftIdentity.createdAt, now)
             errors = validateJournal(entry) + if (minutes.toIntOrNull() !in 0..59 || hours.toIntOrNull() == null) listOf("Revisa las horas y los minutos (0–59).") else emptyList()
             if (errors.isEmpty()) onSave(entry)
         }, modifier = Modifier.fillMaxWidth()) { Text(if (initial == null) "Guardar registro" else "Guardar cambios") }

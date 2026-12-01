@@ -32,7 +32,15 @@ import kotlinx.datetime.*
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JournalScreen(accountId: String, memberName: String, repository: JournalRepository, onBack: () -> Unit) {
+    key(accountId) { AccountJournalScreen(accountId, memberName, repository, onBack) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AccountJournalScreen(accountId: String, memberName: String, repository: JournalRepository, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val workflow = remember(accountId, repository) { JournalWorkflow(accountId, repository) }
+    DisposableEffect(workflow) { onDispose { workflow.close() } }
     var days by remember(accountId) { mutableStateOf<List<JournalDay>>(emptyList()) }
     var routines by remember(accountId) { mutableStateOf<List<WorkoutRoutineDto>>(emptyList()) }
     var error by remember(accountId) { mutableStateOf<String?>(null) }
@@ -44,6 +52,8 @@ fun JournalScreen(accountId: String, memberName: String, repository: JournalRepo
     var form by remember(accountId) { mutableStateOf(false) }
     var sharing by remember(accountId) { mutableStateOf(false) }
     var savingEntry by remember(accountId) { mutableStateOf(false) }
+    var refreshPending by remember(accountId) { mutableStateOf(false) }
+    var refreshingSavedList by remember(accountId) { mutableStateOf(false) }
     var deleteId by remember(accountId) { mutableStateOf<String?>(null) }
     var calendarOpen by remember(accountId) { mutableStateOf(false) }
     var tab by remember(accountId) { mutableStateOf(0) }
@@ -78,41 +88,70 @@ fun JournalScreen(accountId: String, memberName: String, repository: JournalRepo
             finally { savingGoal = false }
         }
     }
+    fun retrySavedList() {
+        if (refreshingSavedList || savingEntry) return
+        refreshingSavedList = true
+        scope.launch {
+            try {
+                val refreshed = workflow.refresh()
+                if (refreshed != null) {
+                    days = refreshed.days
+                    routines = refreshed.routines
+                    warnings = refreshed.warnings
+                    refreshPending = false
+                } else snackbar.showSnackbar("Tu registro está guardado. La lista aún no pudo actualizarse.")
+            } finally { refreshingSavedList = false }
+        }
+    }
     AppBackHandler(enabled = true) { back() }
     Scaffold(topBar = { TopAppBar(title = { Text(if (sharing) "Compartir mi día" else "Mi Bitácora") }, navigationIcon = {
         IconButton(onClick = { back() }, enabled = !savingEntry) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Volver") }
     }) }, snackbarHost = { SnackbarHost(snackbar) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
+            if (refreshPending) {
+                Text("Tu registro está guardado en este dispositivo. Falta actualizar la lista.", style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = ::retrySavedList, enabled = !refreshingSavedList && !savingEntry) {
+                    Text(if (refreshingSavedList) "Actualizando lista…" else "Reintentar lectura")
+                }
+            }
             warnings.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             when {
                 loading -> CircularProgressIndicator()
                 error != null -> { Text(error!!, color = MaterialTheme.colorScheme.error); Button(onClick = { revision++ }) { Text("Reintentar") } }
                 sharing -> JournalShareScreen(day, days, memberName) { message -> scope.launch { snackbar.showSnackbar(message) } }
-                form -> JournalForm(editing, day.date, routines, savingEntry, onCancel = { form = false }) { entry ->
-                    if (savingEntry) return@JournalForm
+                form -> JournalForm(editing, day.date, routines, savingEntry || refreshingSavedList, onCancel = { form = false }) { entry ->
+                    if (savingEntry || refreshingSavedList) return@JournalForm
                     savingEntry = true
                     scope.launch {
-                        val message = try {
-                            val previousAchievements = journalAchievements(days).filter { it.unlocked }.map { it.id }.toSet()
-                            repository.save(accountId, entry)
-                            val refreshed = repository.snapshot(accountId)
+                        val previousAchievements = journalAchievements(days).filter { it.unlocked }.map { it.id }.toSet()
+                        try {
+                            workflow.save(entry)
+                        } catch (e: CancellationException) { throw e }
+                        catch (e: Exception) {
+                            savingEntry = false
+                            snackbar.showSnackbar("No se pudo guardar. Revisa el registro e inténtalo de nuevo.")
+                            return@launch
+                        }
+                        // The write is confirmed. Close this draft before attempting a separate read.
+                        form = false
+                        editing = null
+                        selectedDate = null
+                        val savedDate = LocalDate.parse(entry.date)
+                        month = LocalDate(savedDate.year, savedDate.monthNumber, 1)
+                        val refreshed = try { workflow.refresh() } finally { savingEntry = false }
+                        refreshPending = refreshed == null
+                        calendarOpen = refreshed != null
+                        if (refreshed != null) {
                             val newlyUnlocked = journalAchievements(refreshed.days).filter { it.unlocked && it.id !in previousAchievements }
                             days = refreshed.days
                             routines = refreshed.routines
                             warnings = refreshed.warnings
                             unlockedAchievements = newlyUnlocked
                             showAchievementDialog = newlyUnlocked.isNotEmpty()
-                            form = false
-                            selectedDate = null
-                            val savedDate = LocalDate.parse(entry.date)
-                            month = LocalDate(savedDate.year, savedDate.monthNumber, 1)
-                            calendarOpen = true
-                            revision++
-                            "Registro guardado en este dispositivo"
-                        } catch (e: CancellationException) { throw e }
-                        catch (e: Exception) { "No se pudo guardar. Revisa el registro e inténtalo de nuevo." }
-                        finally { savingEntry = false }
-                        snackbar.showSnackbar(message)
+                        }
+                        snackbar.showSnackbar(if (refreshed == null)
+                            "Registro guardado en este dispositivo. La lista está pendiente de actualizar."
+                        else "Registro guardado en este dispositivo")
                     }
                 }
                 else -> {
