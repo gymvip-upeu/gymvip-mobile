@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -16,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.CardMembership
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -45,8 +47,11 @@ import com.gymvip.mobile.presentation.theme.accentForeground
 @Composable
 fun MembershipStatusCard(
     membership: MembershipSummary?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onViewPlans: (() -> Unit)? = null
 ) {
+    val activeMembership = membership?.takeIf { it.status != MembershipStatus.SIN_MEMBRESIA }
+    val status = membership?.status ?: MembershipStatus.SIN_MEMBRESIA
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -63,25 +68,24 @@ fun MembershipStatusCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = membership?.planName ?: "Sin membresía activa",
+                    text = activeMembership?.planName ?: "Sin plan activo",
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                val status = membership?.status ?: MembershipStatus.SIN_MEMBRESIA
                 VipStatusBadge(status = status)
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            if (membership != null) {
+            if (activeMembership != null) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column {
                         Text(text = "Fecha de inicio", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(text = membership.startDate, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                        Text(text = activeMembership.startDate.ifBlank { "Por confirmar" }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Text(text = "Último día válido", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(text = membership.endDate, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                        Text(text = activeMembership.endDate.ifBlank { "Por confirmar" }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
 
@@ -105,9 +109,9 @@ fun MembershipStatusCard(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "${membership.daysRemaining} días",
+                            text = "${activeMembership.daysRemaining} días",
                             style = MaterialTheme.typography.titleMedium,
-                            color = if (membership.daysRemaining > 5) MaterialTheme.colorScheme.accentForeground else MaterialTheme.colorScheme.error
+                            color = if (activeMembership.daysRemaining > 5) MaterialTheme.colorScheme.accentForeground else MaterialTheme.colorScheme.error
                         )
                     }
                 }
@@ -119,11 +123,32 @@ fun MembershipStatusCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
-                Text(
-                    text = "No cuenta con un plan vigente registrado. Acérquese a recepción para contratar su membresía.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Outlined.CardMembership, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    }
+                    Text(
+                        text = "Consulta los planes disponibles y solicita el que mejor se ajuste a ti.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (onViewPlans != null) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Button(onClick = onViewPlans, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text("Ver planes y precios")
+                    }
+                }
             }
         }
     }
@@ -136,7 +161,7 @@ fun VipStatusBadge(status: MembershipStatus) {
         MembershipStatus.VIGENTE -> Triple(colors.secondaryContainer, colors.onSecondaryContainer, "VIGENTE")
         MembershipStatus.PROXIMA_A_VENCER -> Triple(colors.primaryContainer, colors.onPrimaryContainer, "POR VENCER")
         MembershipStatus.VENCIDA -> Triple(colors.surface, colors.error, "VENCIDA")
-        MembershipStatus.SIN_MEMBRESIA -> Triple(colors.surfaceVariant, colors.onSurfaceVariant, "INACTIVA")
+        MembershipStatus.SIN_MEMBRESIA -> Triple(colors.surfaceVariant, colors.onSurfaceVariant, "SIN PLAN")
     }
 
     Box(

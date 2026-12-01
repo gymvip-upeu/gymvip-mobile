@@ -220,7 +220,10 @@ fun HomeScreen(
                 color = MaterialTheme.colorScheme.onBackground
             )
             Spacer(modifier = Modifier.height(8.dp))
-            MembershipStatusCard(membership = state.membership)
+            MembershipStatusCard(
+                membership = state.membership,
+                onViewPlans = { onNavigateTab(MainTab.MEMBERSHIP) }
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
 

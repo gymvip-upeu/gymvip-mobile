@@ -492,7 +492,7 @@ private fun CatalogTab(
                             pair.forEach { product ->
                                 CatalogShopCard(product, finishedOnly, { selectedId = product.id },
                                     onAddToFavorites, onAddToCart, { CatalogImage(product, loadThumbnail) },
-                                    Modifier.weight(1f))
+                                    Modifier.weight(1f), compact = true)
                             }
                             if (pair.size == 1) Spacer(Modifier.weight(1f))
                         }
