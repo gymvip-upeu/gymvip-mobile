@@ -18,11 +18,39 @@ class CatalogApiTest {
     private val jsonHeaders = headersOf(HttpHeaders.ContentType, "application/json")
 
     @Test
+    fun usesCanonicalProductsWithServerStockAndPromotionalPrice() = runTest {
+        val client = GymVipHttpClient.create(engine = MockEngine { request ->
+            assertEquals("/api/v1/catalog/products", request.url.encodedPath)
+            respond("""[{"id":"p1","name":"Creatina","description":"Polvo","category":"CREATINA","pricePen":159,"availability":"AGOTADO","isPromotion":true,"offer":{"id":"offer","name":"Oferta","description":"","conditions":"","pricePen":149,"startDate":"2026-12-01","endDate":"2026-12-31"}}]""",
+                HttpStatusCode.OK, jsonHeaders)
+        }, enableLogging = false)
+        try {
+            val product = CatalogApi(client).getCatalogProducts().getOrThrow().single()
+            assertEquals("AGOTADO", product.availability)
+            assertEquals(149.0, product.offer?.pricePen)
+        } finally { client.close() }
+    }
+
+    @Test
+    fun forbiddenCanonicalCatalogNeverFallsBackToAnotherRoute() = runTest {
+        var calls = 0
+        val client = GymVipHttpClient.create(engine = MockEngine {
+            calls++
+            respond("{}", HttpStatusCode.Forbidden, jsonHeaders)
+        }, enableLogging = false)
+        try {
+            assertTrue(CatalogApi(client).getCatalogProducts().isFailure)
+            assertEquals(1, calls)
+        } finally { client.close() }
+    }
+
+    @Test
     fun promotionPriceMatchesBackendPriorityAndTieBreaks() = runTest {
         val supplement = "11111111-1111-4111-8111-111111111111"
         fun promotion(id: String, priority: Int, price: Int, endDate: String) =
             """{"id":"$id","supplement":{"id":"$supplement"},"name":"Oferta $id","offerPricePen":$price,"startDate":"2026-11-01","endDate":"$endDate","state":"VIGENTE","priority":$priority}"""
         val engine = MockEngine { request ->
+            if (request.url.encodedPath == "/api/v1/catalog/products") return@MockEngine respond("{}", HttpStatusCode.NotFound, jsonHeaders)
             val body = if (request.url.encodedPath.endsWith("/supplements"))
                 """{"content":[{"id":"$supplement","name":"Proteína","category":"PROTEINA","pricePen":200}],"totalPages":1}"""
             else """{"content":[${promotion("low", 0, 50, "2026-12-31")},${promotion("z", 10, 100, "2026-11-30")},${promotion("b", 10, 80, "2026-11-29")},${promotion("a", 10, 80, "2026-11-28")}],"totalPages":1}"""
@@ -47,6 +75,7 @@ class CatalogApiTest {
             val page = request.url.parameters["page"] ?: "0"
             requests += "${request.url.encodedPath}?page=$page&state=${request.url.parameters["state"].orEmpty()}"
             when {
+                path == "/api/v1/catalog/products" -> respond("{}", HttpStatusCode.NotFound, jsonHeaders)
                 path == "/api/v1/catalog/supplements" && page == "0" -> respond(
                     content = """{"content":[{"id":"$supplementId","name":"Quest Apple Pie 60 g","brand":"Quest","category":"PROTEINA","presentation":"Barra","netContent":"60 g","flavor":"Apple Pie","description":"Barra proteica","ingredients":"Proteína de leche","pricePen":14.0,"availability":"DISPONIBLE","published":true,"version":1,"updatedAtUtc":"2026-11-25T10:00:00","images":[{"id":"$imageId","filename":"quest.png","mediaType":"image/png"}]}],"totalElements":2,"page":0,"totalPages":2}
                     """.trimIndent(),
@@ -103,6 +132,7 @@ class CatalogApiTest {
         assertEquals("thumbnail-bytes", api.getThumbnail(bar.imageUrl!!).decodeToString())
         assertEquals(
             listOf(
+                "/api/v1/catalog/products?page=0&state=",
                 "/api/v1/catalog/supplements?page=0&state=",
                 "/api/v1/catalog/supplements?page=1&state=",
                 "/api/v1/catalog/promotions?page=0&state=TODAS",

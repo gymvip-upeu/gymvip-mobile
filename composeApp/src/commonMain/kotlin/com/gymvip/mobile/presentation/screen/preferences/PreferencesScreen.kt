@@ -1,5 +1,7 @@
 package com.gymvip.mobile.presentation.screen.preferences
 
+import com.gymvip.mobile.data.remote.api.GymVipHttpClient
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
@@ -363,10 +365,10 @@ fun PreferencesScreen(
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     ThemeOptionRow(
-                        label = "Servidor Render (Nube Oficial)",
-                        subtitle = "https://gymvip-backend.onrender.com",
-                        selected = state.currentServer.contains("onrender.com"),
-                        onClick = { viewModel.setServer("https://gymvip-backend.onrender.com") }
+                        label = "Servidor Azure (Web y móvil)",
+                        subtitle = GymVipHttpClient.PRODUCTION_SERVER_URL,
+                        selected = state.currentServer == GymVipHttpClient.PRODUCTION_SERVER_URL,
+                        onClick = { viewModel.setServer(GymVipHttpClient.PRODUCTION_SERVER_URL) }
                     )
                     ThemeOptionRow(
                         label = "Emulador Android (Local)",

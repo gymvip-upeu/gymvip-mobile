@@ -13,3 +13,5 @@ val installedAppVersionLabel: String
     get() = installedAppVersionName?.let { version ->
         installedAndroidVersionCode?.let { "$version ($it)" } ?: version
     } ?: "Versión de escritorio"
+
+expect val configuredBackendUrl: String

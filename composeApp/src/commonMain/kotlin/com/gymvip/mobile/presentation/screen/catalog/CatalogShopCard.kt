@@ -71,10 +71,11 @@ internal fun CatalogShopCard(
     thumbnail: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     isFavorite: Boolean = false,
+    isCartBusy: Boolean = false,
     compact: Boolean = false
 ) {
     val colors = MaterialTheme.colorScheme
-    val canAdd = product.canAddFromCatalog(isFinished, onAddToCart != null)
+    val canAdd = product.canAddFromCatalog(isFinished, onAddToCart != null) && !isCartBusy
     Card(modifier.clickable(onClickLabel = "Ver detalle de ${product.name}", onClick = onViewDetails),
         shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = colors.surface),
         border = BorderStroke(1.dp, Brush.linearGradient(listOf(colors.primary.copy(alpha = 0.35f),

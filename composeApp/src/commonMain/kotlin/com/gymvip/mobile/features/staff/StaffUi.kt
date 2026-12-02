@@ -99,7 +99,7 @@ internal fun StaffField(label: String,value: String,onChange: (String)->Unit,num
             label.contains("correo",ignoreCase=true) -> KeyboardType.Email
             label.contains("celular",ignoreCase=true) || label.contains("teléfono",ignoreCase=true) -> KeyboardType.Phone
             else -> KeyboardType.Text
-        },autoCorrectEnabled=false))
+        },autoCorrect=false))
 }
 
 internal fun normalizeStaffCurrencyInput(value: String): String {

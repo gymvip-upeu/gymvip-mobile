@@ -9,10 +9,7 @@ actual class DatabaseDriverFactory {
         val dbFile = File("gymvip.db")
         val isNew = !dbFile.exists()
         val driver = JdbcSqliteDriver("jdbc:sqlite:gymvip.db")
-        if (isNew) {
-            GymVipDatabase.Schema.create(driver)
-        }
+        prepareJdbcDatabase(driver, isNew)
         return driver
     }
 }
-

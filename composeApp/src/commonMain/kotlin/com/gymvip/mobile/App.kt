@@ -42,7 +42,10 @@ import com.gymvip.mobile.domain.model.ShoppingCart
 import com.gymvip.mobile.domain.model.SupplementOrder
 import com.gymvip.mobile.domain.model.DigitalPaymentLink
 import com.gymvip.mobile.domain.model.OrderStatus
-import kotlin.random.Random
+import com.gymvip.mobile.domain.model.*
+import com.gymvip.mobile.data.remote.api.SupplementOrderApi
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 import com.gymvip.mobile.presentation.screen.faq.FaqScreen
 import com.gymvip.mobile.presentation.screen.home.HomeScreen
 import com.gymvip.mobile.presentation.screen.inbox.InboxScreen
@@ -73,6 +76,7 @@ import com.gymvip.mobile.presentation.viewmodel.PreferencesViewModel
 import com.gymvip.mobile.presentation.viewmodel.ProfileViewModel
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalUuidApi::class)
 @Composable
 fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
     // Preferencias de tema
@@ -133,48 +137,80 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
         val pendingPush by com.gymvip.mobile.notification.PushNavigation.pending.collectAsState()
         val inboxRevision by com.gymvip.mobile.notification.PushNavigation.inboxRevision.collectAsState()
         var requestedInboxItem by remember(profileAccountId) { mutableStateOf<String?>(null) }
-        var shoppingCart by remember(profileAccountId) { mutableStateOf(ShoppingCart()) }
-        var orders by remember(profileAccountId) { mutableStateOf<List<SupplementOrder>>(emptyList()) }
-        var paymentLink by remember(profileAccountId) { mutableStateOf<DigitalPaymentLink?>(null) }
-        var culqiEnabled by remember(profileAccountId) { mutableStateOf(false) }
-        var cartError by remember(profileAccountId) { mutableStateOf<String?>(null) }
-        var refreshingOrders by remember(profileAccountId) { mutableStateOf(false) }
-        var checkoutKey by remember(profileAccountId) { mutableStateOf<String?>(null) }
+        val orderScope = profileAccountId?.let { OrderCheckoutScope.fromBackend(it, com.gymvip.mobile.data.remote.api.GymVipHttpClient.baseUrl) }
+        var shoppingCart by remember(orderScope) { mutableStateOf(ShoppingCart()) }
+        var orders by remember(orderScope) { mutableStateOf<List<SupplementOrder>>(emptyList()) }
+        var paymentLink by remember(orderScope) { mutableStateOf<DigitalPaymentLink?>(null) }
+        var paymentConfig by remember(orderScope) { mutableStateOf(OrderPaymentConfig()) }
+        var cartError by remember(orderScope) { mutableStateOf<String?>(null) }
+        var refreshingOrders by remember(orderScope) { mutableStateOf(false) }
+        var checkoutAttempt by remember(orderScope) { mutableStateOf<OrderCheckoutAttempt?>(null) }
+        var orderBusy by remember(orderScope) { mutableStateOf(false) }
+        var cancelAttempts by remember(orderScope) { mutableStateOf<Map<String, OrderCancellationAttempt>>(emptyMap()) }
+        var cancelStatuses by remember(orderScope) { mutableStateOf<Map<String, String>>(emptyMap()) }
+        var paymentReceipt by remember(orderScope) { mutableStateOf<OrderPaymentReceipt?>(null) }
+        var receiptLoading by remember(orderScope) { mutableStateOf(false) }
+        var receiptError by remember(orderScope) { mutableStateOf<String?>(null) }
+        var checkoutStorageReady by remember(orderScope) { mutableStateOf(false) }
+        val pendingCheckouts = AppContainer.pendingCheckoutRepository
+        val orderSessionGuard = remember { com.gymvip.mobile.data.remote.api.OrderSessionGuard(AppContainer.secureTokenStore) }
         val orderApi = AppContainer.supplementOrderApi
-        suspend fun handleCheckoutError(error: Throwable) {
-            cartError = error.message
-            if (error is com.gymvip.mobile.domain.error.AppError.Conflict) {
-                checkoutKey = null
-                orderApi.cart().onSuccess { shoppingCart = it }
-            }
+        suspend fun <T> orderCall(block: suspend (SupplementOrderApi) -> Result<T>): Result<T> {
+            val scope = orderScope ?: throw kotlinx.coroutines.CancellationException("Session changed")
+            return orderSessionGuard.call(scope) { token -> block(orderApi.forSession(scope.accountId, token)) }
         }
         suspend fun refreshOrders() {
             if (refreshingOrders) return
             refreshingOrders = true
             cartError = null
             try {
-                orderApi.cart().onSuccess { shoppingCart = it }.onFailure { cartError = it.message }
-                orderApi.orders().onSuccess { remote ->
+                val scope = orderScope ?: throw kotlinx.coroutines.CancellationException("Session changed")
+                if (!checkoutStorageReady) {
+                    checkoutAttempt = pendingCheckouts.load(scope)
+                    checkoutStorageReady = true
+                }
+                orderCall { it.cart() }.onSuccess { shoppingCart = it }.onFailure { cartError = "No pudimos actualizar el carrito. Intenta nuevamente." }
+                orderCall { it.paymentConfig() }.onSuccess { paymentConfig = it }.onFailure { paymentConfig = OrderPaymentConfig() }
+                orderCall { it.orders() }.onSuccess { remote ->
+                    val tracked = checkoutAttempt
+                    val settledOrder = tracked?.orderId?.let { id -> remote.firstOrNull { it.id == id } }
+                    if (tracked != null && settledOrder != null && pendingCheckouts.resolve(scope, tracked.requestId, settledOrder)) {
+                        checkoutAttempt = null
+                    }
                     orders = remote.map { order ->
-                        if (order.hasPickupToken && order.orderStatus == OrderStatus.LISTO_PARA_RETIRO) {
-                            val token = orderApi.pickupToken(order.id)
-                                .onFailure { cartError = it.message }.getOrNull()
-                            order.copy(pickupToken = token, hasPickupToken = token != null)
+                        if (order.canShowPickup()) {
+                            val ticket = orderCall { it.pickupTicket(order.id) }
+                                .onFailure { cartError = "El pedido está disponible. No pudimos cargar el código de retiro; actualiza para reintentar." }.getOrNull()
+                            order.copy(pickupToken = ticket?.pickupToken, ticketMetadata = ticket?.metadata)
                         } else order
                     }
-                    val digital = orders.firstOrNull { it.paymentMethod == "TARJETA_PASARELA" && it.paymentStatus == com.gymvip.mobile.domain.model.PaymentStatus.PENDIENTE }
-                    if (digital != null) {
-                        orderApi.paymentLinkForOrder(digital.id).onSuccess { paymentLink = it }
-                            .onFailure { cartError = it.message }
+                    val digitalId = checkoutAttempt?.orderId ?: orders.firstOrNull {
+                        it.paymentMethod == "TARJETA_PASARELA" && it.paymentStatus == com.gymvip.mobile.domain.model.PaymentStatus.PENDIENTE
+                    }?.id
+                    if (digitalId != null) {
+                        paymentLink = null
+                        orderCall { it.paymentLinkForOrder(digitalId) }.onSuccess { link ->
+                            paymentLink = link
+                            val pending = checkoutAttempt
+                            // A list result must never attach an unbound UUID to the most recent order.
+                            if (pending?.orderId != null && pending.orderId == link.orderId &&
+                                pendingCheckouts.bindResponse(scope, pending.requestId, link)) {
+                                checkoutAttempt = pending.afterDigitalResponse(link)
+                            }
+                        }.onFailure { cartError = "No pudimos consultar el pago. Actualiza su estado antes de reintentar." }
                     } else paymentLink = null
-                }.onFailure { cartError = it.message }
+                }.onFailure { cartError = "No pudimos actualizar los pedidos. Intenta nuevamente." }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                checkoutStorageReady = false
+                cartError = "No pudimos recuperar la solicitud guardada. Actualiza antes de confirmar otro pedido."
             } finally {
                 refreshingOrders = false
             }
         }
-        LaunchedEffect(profileAccountId, authState.isAuthenticated) {
+        LaunchedEffect(orderScope, authState.isAuthenticated) {
             if (authState.isAuthenticated && authState.authenticatedProfile?.roles?.contains("CLIENTE") == true) {
-                orderApi.paymentConfig().onSuccess { culqiEnabled = it }
                 refreshOrders()
             }
         }
@@ -402,45 +438,114 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                         activeOrder = orders.firstOrNull { it.orderStatus !in setOf(OrderStatus.ENTREGADO, OrderStatus.CANCELADO, OrderStatus.RECHAZADO, OrderStatus.EXPIRADO, OrderStatus.DEVUELTO) },
                         orders = orders,
                         digitalPaymentLink = paymentLink,
-                        culqiEnabled = culqiEnabled,
+                        culqiEnabled = paymentConfig.culqiEnabled,
+                        mercadoPagoSandboxEnabled = paymentConfig.mercadoPagoSandboxEnabled,
+                        busy = orderBusy || refreshingOrders || !checkoutStorageReady,
+                        checkoutRetryPending = checkoutAttempt != null,
+                        checkoutReconciliationOnly = checkoutAttempt?.reconciliationOnly == true,
+                        cancellationStatuses = cancelStatuses,
+                        receipt = paymentReceipt,
+                        receiptLoading = receiptLoading,
+                        receiptError = receiptError,
                         errorMessage = cartError,
                         onQuantityChange = { productId, quantity ->
-                            coroutineScope.launch {
-                                orderApi.setQuantity(productId, quantity).onSuccess { shoppingCart = it; cartError = null }
-                                    .onFailure { cartError = it.message }
+                            if (checkoutStorageReady && !orderBusy && !refreshingOrders && checkoutAttempt == null) coroutineScope.launch {
+                                orderCall { it.setQuantity(productId, quantity) }.onSuccess { shoppingCart = it; cartError = null }
+                                    .onFailure { cartError = "No pudimos cambiar la cantidad. Actualiza el carrito." }
                             }
                         },
                         onClearCart = {
-                            coroutineScope.launch {
-                                orderApi.clearCart().onSuccess { shoppingCart = ShoppingCart(); cartError = null }
-                                    .onFailure { cartError = it.message }
+                            if (checkoutStorageReady && !orderBusy && !refreshingOrders && checkoutAttempt == null) coroutineScope.launch {
+                                orderCall { it.clearCart() }.onSuccess { shoppingCart = ShoppingCart(); cartError = null }
+                                    .onFailure { cartError = "No pudimos vaciar el carrito. Intenta nuevamente." }
                             }
                         },
                         onCheckoutOrder = { method, notes ->
-                            coroutineScope.launch {
-                                val key = checkoutKey ?: "mobile-${profileAccountId}-${Random.nextLong().toULong()}".also { checkoutKey = it }
-                                if (method == "TARJETA_PASARELA") {
-                                    orderApi.checkoutDigital(key, notes).onSuccess {
-                                        paymentLink = it
-                                        checkoutKey = null
-                                        cartError = null
-                                        refreshOrders()
-                                    }.onFailure { handleCheckoutError(it) }
-                                } else {
-                                    orderApi.checkoutCash(key, notes).onSuccess {
-                                        checkoutKey = null
-                                        cartError = null
-                                        refreshOrders()
-                                    }.onFailure { handleCheckoutError(it) }
+                            if (checkoutStorageReady && !orderBusy && !refreshingOrders) {
+                                orderBusy = true
+                                val candidate = checkoutAttempt ?: OrderCheckoutAttempt(method, notes, Uuid.random().toString())
+                                coroutineScope.launch {
+                                    try {
+                                        if (candidate.method in setOf("CULQI", "MERCADOPAGO_SANDBOX", "TARJETA_PASARELA")) {
+                                            val scope = orderScope ?: throw kotlinx.coroutines.CancellationException("Session changed")
+                                            val execution = pendingCheckouts.perform(scope, candidate) { command ->
+                                                checkoutAttempt = command
+                                                orderCall { it.checkoutDigital(command.requestId, command.notes,
+                                                    if (command.method == "TARJETA_PASARELA") "CULQI" else command.method) }
+                                            }
+                                            checkoutAttempt = execution.attempt
+                                            execution.result.onSuccess { link ->
+                                                checkoutAttempt = execution.attempt.afterDigitalResponse(link)
+                                                if (execution.attempt.matchesDigitalResponse(link)) paymentLink = link
+                                                cartError = null
+                                                refreshOrders()
+                                                if (checkoutAttempt != null && paymentLink?.status !in setOf("PENDING", "PAID")) {
+                                                    cartError = "El resultado sigue sin confirmar. Actualiza los pedidos o reintenta la misma solicitud."
+                                                }
+                                            }.onFailure {
+                                                cartError = if (execution.attempt.reconciliationOnly)
+                                                    "Recuperamos una solicitud anterior. Para proteger tus notas, no las guardamos ni reenviamos. Consulta el estado o pide ayuda al gimnasio."
+                                                else "No pudimos confirmar el resultado. Actualiza los pedidos o reintenta la misma solicitud."
+                                            }
+                                        } else {
+                                            checkoutAttempt = candidate
+                                            orderCall { it.checkoutCash(candidate.requestId, candidate.notes) }.onSuccess {
+                                                checkoutAttempt = null
+                                                cartError = null
+                                                refreshOrders()
+                                            }.onFailure {
+                                                if (it is com.gymvip.mobile.domain.error.AppError.Conflict || it is com.gymvip.mobile.domain.error.AppError.Validation) {
+                                                    checkoutAttempt = null
+                                                    refreshOrders()
+                                                }
+                                                cartError = "No pudimos confirmar el pedido. Actualiza su estado antes de reintentar."
+                                            }
+                                        }
+                                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                        throw cancelled
+                                    } catch (_: Exception) {
+                                        checkoutStorageReady = false
+                                        cartError = "No pudimos guardar la solicitud de forma segura. Actualiza antes de continuar."
+                                    } finally { orderBusy = false }
                                 }
                             }
                         },
                         onRefreshPaymentLink = { coroutineScope.launch { refreshOrders() } },
                         onCancelOrder = { reason ->
                             val active = orders.firstOrNull { it.orderStatus == OrderStatus.PENDIENTE_PAGO }
-                            if (active != null) coroutineScope.launch {
-                                orderApi.cancel(active.id, reason).onSuccess { refreshOrders() }
-                                    .onFailure { cartError = it.message }
+                            if (active != null && !orderBusy && !refreshingOrders) {
+                                orderBusy = true
+                                val sandbox = active.needsSandboxCancellation(paymentLink)
+                                val attempt = cancelAttempts[active.id] ?: OrderCancellationAttempt(Uuid.random().toString(), reason).also {
+                                    cancelAttempts = cancelAttempts + (active.id to it)
+                                }
+                                coroutineScope.launch {
+                                    try {
+                                        if (sandbox) {
+                                            orderCall { it.cancelSandbox(active.id, attempt.requestId, attempt.reason) }.onSuccess {
+                                                cancelStatuses = cancelStatuses + (active.id to it.status)
+                                                refreshOrders()
+                                            }.onFailure {
+                                                cancelStatuses = cancelStatuses + (active.id to "UNKNOWN")
+                                                cartError = "No pudimos confirmar la cancelación. Actualiza el pedido o reintenta la misma solicitud."
+                                            }
+                                        } else orderCall { it.cancel(active.id, attempt.reason) }.onSuccess { refreshOrders() }
+                                            .onFailure { cartError = "No pudimos cancelar el pedido. Actualiza su estado." }
+                                    } finally { orderBusy = false }
+                                }
+                            }
+                        },
+                        onViewReceipt = { orderId ->
+                            if (!receiptLoading) {
+                                paymentReceipt = null
+                                receiptError = null
+                                receiptLoading = true
+                                coroutineScope.launch {
+                                    try {
+                                        orderCall { it.paymentReceipt(orderId) }.onSuccess { paymentReceipt = it }
+                                            .onFailure { receiptError = "No pudimos cargar la constancia. Cierra y vuelve a consultarla." }
+                                    } finally { receiptLoading = false }
+                                }
                             }
                         },
                         onRefresh = { coroutineScope.launch { refreshOrders() } },
@@ -883,14 +988,22 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                                     canPurchase = isClient,
                                     cartCount = shoppingCart.totalQuantity,
                                     cartError = cartError,
-                                    isRefreshingCart = refreshingOrders,
+                                    isRefreshingCart = refreshingOrders || orderBusy,
                                     onRetryCart = { coroutineScope.launch { refreshOrders() } },
                                     onOpenCart = { currentDestination = NavDestination.Cart },
                                     onAddToCart = { product ->
-                                        coroutineScope.launch {
-                                            val quantity = shoppingCart.items.firstOrNull { it.product.id == product.id }?.quantity ?: 0
-                                            orderApi.setQuantity(product.id, quantity + 1).onSuccess { shoppingCart = it; cartError = null }
-                                                .onFailure { cartError = it.message }
+                                        if (checkoutStorageReady && !orderBusy && !refreshingOrders && checkoutAttempt == null) {
+                                            orderBusy = true
+                                            coroutineScope.launch {
+                                                try {
+                                                    val quantity = shoppingCart.items.firstOrNull { it.product.id == product.id }?.quantity ?: 0
+                                                    orderCall { it.setQuantity(product.id, quantity + 1) }
+                                                        .onSuccess { shoppingCart = it; cartError = null }
+                                                        .onFailure { cartError = it.message ?: "No pudimos agregar el producto. Actualiza el carrito." }
+                                                } finally { orderBusy = false }
+                                            }
+                                        } else if (checkoutAttempt != null) {
+                                            cartError = "Tienes un pedido pendiente de confirmar. Abre el carrito para consultar su estado."
                                         }
                                     }
                                 )

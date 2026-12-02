@@ -1,5 +1,5 @@
 param(
-    [string]$BackendUrl='https://gymvip-backend.onrender.com',
+    [string]$BackendUrl='https://gymvip-api-pilot.salmonwave-b60d55e2.westus.azurecontainerapps.io',
     [string]$OutputDirectory=(Join-Path $env:USERPROFILE 'Downloads')
 )
 $ErrorActionPreference='Stop'
@@ -13,7 +13,7 @@ try {
     if($LASTEXITCODE -ne 0){throw 'No se pudo compilar el APK online.'}
     $source=Join-Path $project 'composeApp\build\outputs\apk\debug\composeApp-debug.apk'
     New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
-    $target=Join-Path $OutputDirectory 'GYM-VIP-demo-online.apk'
+    $target=Join-Path $OutputDirectory 'GYM-VIP-1.1.17-Azure.apk'
     Copy-Item -LiteralPath $source -Destination $target -Force
     [pscustomobject]@{apk=$target;backend=$BackendUrl;applicationId='com.gymvip.mobile.demo';sha256=(Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash}
 }finally{Pop-Location}

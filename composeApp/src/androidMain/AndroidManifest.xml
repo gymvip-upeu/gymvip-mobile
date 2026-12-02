@@ -23,7 +23,7 @@
         android:networkSecurityConfig="@xml/network_security_config"
         android:extractNativeLibs="true"
         android:icon="@mipmap/ic_launcher"
-        android:label="GYM VIP"
+        android:label="${appLabel}"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.GymVip.Splash">

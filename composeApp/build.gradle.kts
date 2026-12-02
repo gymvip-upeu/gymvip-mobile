@@ -35,9 +35,9 @@ val localBuildProperties = Properties().apply {
     rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
 }
 val debugBackendUrl = providers.gradleProperty("gymvip.backendUrl")
-    .orElse(localBuildProperties.getProperty("gymvip.backendUrl", "https://gymvip-backend.onrender.com")).get()
+    .orElse(localBuildProperties.getProperty("gymvip.backendUrl", "https://gymvip-api-pilot.salmonwave-b60d55e2.westus.azurecontainerapps.io")).get()
 require(debugBackendUrl.matches(Regex("https?://[A-Za-z0-9.:-]+"))) { "gymvip.backendUrl debe ser una URL HTTP(S) sin credenciales." }
-val releaseBackendUrl = providers.gradleProperty("gymvip.releaseBackendUrl").orElse("https://gymvip-backend.onrender.com").get()
+val releaseBackendUrl = providers.gradleProperty("gymvip.releaseBackendUrl").orElse("https://gymvip-api-pilot.salmonwave-b60d55e2.westus.azurecontainerapps.io").get()
 require(releaseBackendUrl.matches(Regex("https://[A-Za-z0-9.:-]+"))) { "gymvip.releaseBackendUrl debe ser HTTPS sin credenciales." }
 val debugAppId = providers.gradleProperty("gymvip.debugApplicationId").orElse("com.gymvip.mobile").get()
 require(debugAppId == "com.gymvip.mobile" || debugAppId.startsWith("com.gymvip.mobile.")) { "Identificador Android inválido" }
@@ -184,8 +184,9 @@ android {
         targetSdk = 34
         buildConfigField("boolean", "FIREBASE_ENABLED", firebaseEnabled.toString())
         buildConfigField("String", "RECEPTION_WHATSAPP", "\"$receptionNumber\"")
-        versionCode = 15
-        versionName = "1.1.13"
+        versionCode = 19
+        versionName = "1.1.17"
+        manifestPlaceholders["appLabel"] = "GYM VIP"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -245,6 +246,7 @@ android {
         }
         getByName("debug") {
             isDebuggable = true
+            manifestPlaceholders["appLabel"] = if (debugAppId.endsWith(".demo")) "GYM VIP Azure" else "GYM VIP"
             applicationIdSuffix = debugAppId.removePrefix("com.gymvip.mobile").ifBlank { null }
             signingConfig = signingConfigs.getByName("debug")
             buildConfigField("String", "DEFAULT_SERVER_URL", "\"$debugBackendUrl\"")

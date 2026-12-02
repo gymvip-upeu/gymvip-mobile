@@ -107,7 +107,10 @@ data class SupplementOrder(
     val paymentReference: String?,
     val reservationExpiresAtUtc: String?,
     val pickupToken: String?,
-    val hasPickupToken: Boolean
+    val hasPickupToken: Boolean,
+    val paymentEnvironment: String = "NOT_CLASSIFIED",
+    val financialReviewRequired: Boolean = false,
+    val ticketMetadata: PickupTicketMetadata? = null
 )
 
 data class DigitalPaymentLink(
@@ -116,8 +119,29 @@ data class DigitalPaymentLink(
     val amountPen: MoneyPen,
     val status: String,
     val url: String,
-    val expiresAt: String
+    val expiresAt: String,
+    val provider: String = "CULQI",
+    val paymentEnvironment: String = "NOT_CLASSIFIED"
 )
+
+data class OrderPaymentConfig(val culqiEnabled: Boolean = false, val mercadoPagoSandboxEnabled: Boolean = false)
+
+data class PickupTicketMetadata(val organizationName: String? = null, val branchName: String? = null,
+    val expiresAtUtc: String? = null, val paymentEnvironment: String = "NOT_CLASSIFIED")
+
+data class OrderPickupTicket(val pickupToken: String, val metadata: PickupTicketMetadata)
+
+data class OrderPaymentReceipt(val orderId: String, val orderNumber: String, val organizationName: String,
+    val branchName: String, val verifiedAtUtc: String, val total: MoneyPen, val verifiedAmount: MoneyPen,
+    val paymentStatus: String, val financialReviewRequired: Boolean, val paymentEnvironment: String,
+    val items: List<OrderItemSnapshot>)
+
+data class SandboxOrderAction(val status: String, val paymentEnvironment: String)
+
+/** Immutable command content is retained across an uncertain response. */
+data class OrderCheckoutAttempt(val method: String, val notes: String, val requestId: String, val orderId: String? = null,
+    val reconciliationOnly: Boolean = false)
+data class OrderCancellationAttempt(val requestId: String, val reason: String)
 
 /**
  * Ticket de Retiro en Mostrador.

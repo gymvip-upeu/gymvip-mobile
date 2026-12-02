@@ -25,6 +25,24 @@ class CatalogApi(
 
     suspend fun getCatalogProducts(): Result<List<ProductDto>> = GymVipHttpClient.safeApiCall {
         val pageSize = 50
+        // El servidor resuelve sede, existencias y precio promocional con las mismas
+        // reglas que utiliza el carrito. Un producto publicado puede no tener stock.
+        val products = linkedMapOf<String, ProductDto>()
+        var page = 0
+        while (true) {
+            val response = client.get("$baseUrl/api/v1/catalog/products") {
+                parameter("page", page)
+                parameter("size", pageSize)
+            }
+            if (response.status == HttpStatusCode.NotFound && page == 0) break
+            if (response.status != HttpStatusCode.OK) throw GymVipHttpClient.parseResponseError(response)
+            val batch = response.body<List<ProductDto>>()
+            val previousSize = products.size
+            batch.forEach { products[it.id] = it }
+            if (batch.size < pageSize || products.size == previousSize) return@safeApiCall products.values.toList()
+            page++
+        }
+        // Compatibilidad con servidores anteriores que no exponen /products.
         val supplements = fetchSupplements(pageSize).associateBy { it.id }
         val promotions = fetchPromotions(pageSize).groupBy { it.supplement.id }
         supplements.values.map { supplement ->

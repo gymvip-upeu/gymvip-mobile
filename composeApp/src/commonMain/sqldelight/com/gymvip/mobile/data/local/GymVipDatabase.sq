@@ -265,3 +265,26 @@ VALUES (?, ?, ?, ?, ?, ?);
 
 deleteConsentByAccountId:
 DELETE FROM member_consent WHERE accountId = ?;
+
+CREATE TABLE pending_order_checkout (
+    accountId TEXT NOT NULL,
+    backendOrigin TEXT NOT NULL,
+    requestId TEXT NOT NULL,
+    paymentMethod TEXT NOT NULL,
+    orderId TEXT,
+    notesOmitted INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (accountId, backendOrigin)
+);
+
+selectPendingCheckout:
+SELECT * FROM pending_order_checkout WHERE accountId = ? AND backendOrigin = ? LIMIT 1;
+
+insertPendingCheckout:
+INSERT INTO pending_order_checkout(accountId, backendOrigin, requestId, paymentMethod, orderId, notesOmitted)
+VALUES (?, ?, ?, ?, ?, ?);
+
+bindPendingCheckoutOrder:
+UPDATE pending_order_checkout SET orderId = ? WHERE accountId = ? AND backendOrigin = ? AND requestId = ?;
+
+deletePendingCheckout:
+DELETE FROM pending_order_checkout WHERE accountId = ? AND backendOrigin = ? AND requestId = ?;
