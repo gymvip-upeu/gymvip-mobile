@@ -139,7 +139,8 @@ data class OrderPaymentReceipt(val orderId: String, val orderNumber: String, val
 data class SandboxOrderAction(val status: String, val paymentEnvironment: String)
 
 /** Immutable command content is retained across an uncertain response. */
-data class OrderCheckoutAttempt(val method: String, val notes: String, val requestId: String, val orderId: String? = null)
+data class OrderCheckoutAttempt(val method: String, val notes: String, val requestId: String, val orderId: String? = null,
+    val reconciliationOnly: Boolean = false)
 data class OrderCancellationAttempt(val requestId: String, val reason: String)
 
 /**

@@ -40,6 +40,7 @@ fun CartScreen(
     mercadoPagoSandboxEnabled: Boolean = false,
     busy: Boolean = false,
     checkoutRetryPending: Boolean = false,
+    checkoutReconciliationOnly: Boolean = false,
     cancellationStatuses: Map<String, String> = emptyMap(),
     receipt: OrderPaymentReceipt? = null,
     receiptLoading: Boolean = false,
@@ -112,9 +113,16 @@ fun CartScreen(
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         linkOpenError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        if (checkoutRetryPending && cart.items.isEmpty()) {
-            Text("La solicitud anterior sigue sin confirmar. Actualiza los pedidos o reintenta la misma solicitud.", style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = { onCheckoutOrder(selectedPaymentMethod, orderNotes) }, enabled = !busy) { Text("Reintentar misma solicitud") }
+        if (checkoutRetryPending) {
+            Text(if (checkoutReconciliationOnly)
+                "Recuperamos una solicitud anterior. Para proteger tu privacidad, sus notas no se guardaron y no se reenviarán. Actualiza para consultar el estado o pide ayuda al gimnasio."
+                else "Hay una solicitud de pago en seguimiento. Consulta su estado antes de confirmar otro pedido.",
+                style = MaterialTheme.typography.bodySmall)
+            if (checkoutReconciliationOnly) {
+                TextButton(onClick = onRefresh, enabled = !busy) { Text("Consultar pedido recuperado") }
+            } else if (cart.items.isEmpty()) {
+                TextButton(onClick = { onCheckoutOrder(selectedPaymentMethod, orderNotes) }, enabled = !busy) { Text("Reintentar misma solicitud") }
+            }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -220,13 +228,18 @@ fun CartScreen(
                     )
 
                     Button(
-                        enabled = blockedItems == 0 && !busy,
-                        onClick = { if (checkoutRetryPending) onCheckoutOrder(selectedPaymentMethod, orderNotes) else showCheckoutDialog = true },
+                        enabled = !busy && (checkoutRetryPending || blockedItems == 0),
+                        onClick = {
+                            if (checkoutReconciliationOnly) onRefresh()
+                            else if (checkoutRetryPending) onCheckoutOrder(selectedPaymentMethod, orderNotes)
+                            else showCheckoutDialog = true
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = GoldPrimary)
                     ) {
                         Text(
-                            text = if (checkoutRetryPending) "Reintentar misma solicitud" else "Confirmar Pedido y Reservar Stock",
+                            text = if (checkoutReconciliationOnly) "Consultar pedido recuperado"
+                                else if (checkoutRetryPending) "Reintentar misma solicitud" else "Confirmar Pedido y Reservar Stock",
                             color = Color.Black,
                             fontWeight = FontWeight.Bold
                         )

@@ -38,9 +38,8 @@ fun OrderCheckoutAttempt.matchesDigitalResponse(link: DigitalPaymentLink): Boole
 /** An HTTP acknowledgement does not resolve the payment attempt. Never generate a new UUID here. */
 fun OrderCheckoutAttempt.afterDigitalResponse(link: DigitalPaymentLink): OrderCheckoutAttempt? {
     if (!matchesDigitalResponse(link)) return this
-    return when {
-        link.status in setOf("PAID", "EXPIRED") -> null
-        link.status == "PENDING" && link.safeCheckoutUrl() != null -> null
-        else -> copy(orderId = link.orderId)
-    }
+    return copy(orderId = link.orderId)
 }
+
+fun SupplementOrder.resolvesCheckout(): Boolean = paymentStatus in setOf(PaymentStatus.VERIFICADO, PaymentStatus.DEVUELTO) ||
+    orderStatus in setOf(OrderStatus.ENTREGADO, OrderStatus.CANCELADO, OrderStatus.RECHAZADO, OrderStatus.EXPIRADO, OrderStatus.DEVUELTO)
