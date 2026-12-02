@@ -48,3 +48,4 @@ El script genera `GYM-VIP-1.1.17-Azure.apk` en Descargas. Para desarrollar contr
 - Empaquetado Android completado. Firma APK v2 y v3 verificadas. Metadatos del archivo: `com.gymvip.mobile.demo`, versión `1.1.17`, código `19`, mínimo Android API 24.
 - Dentro del APK se verificaron la URL de Azure, los 1.324 ejercicios y las ocho plantillas de rutinas.
 - Archivo en Descargas: 46.279.626 bytes; SHA-256 `5C3A39C5C5504A03141800FB369A2B72172C0E8413BB4FE956478E63AD63D43C`.
+- Instalación `adb install -r`: `Success` en Pixel 8 Pro, imagen `sdk_gphone16k_x86_64`. La actividad `com.gymvip.mobile.demo/com.gymvip.mobile.MainActivity` quedó en primer plano y no se registró un cierre de esa aplicación en el buffer de errores. No se verificó todavía en un teléfono físico ni se completó un pedido con cuentas válidas de Azure.
