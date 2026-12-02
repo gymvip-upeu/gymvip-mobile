@@ -309,7 +309,9 @@ tasks.register("validateReleaseConfiguration") {
     }
 }
 
-tasks.matching { it.name.startsWith("assembleRelease") || it.name.startsWith("bundleRelease") }.configureEach {
+// assembleReleaseUnitTest is a JVM test compilation, not a distributable APK.
+// Gate concrete artifacts (including direct package/install and flavored tasks).
+tasks.matching { it.name.matches(Regex("(assemble|bundle|package|validateSigning|install).*Release")) }.configureEach {
     dependsOn("validateReleaseConfiguration")
 }
 
