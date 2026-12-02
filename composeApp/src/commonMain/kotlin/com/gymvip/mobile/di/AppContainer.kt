@@ -30,6 +30,7 @@ object AppContainer : KoinComponent {
         private set
 
     val signupApi: com.gymvip.mobile.data.remote.api.MemberSignupApi get() = get()
+    val pendingCheckoutRepository: com.gymvip.mobile.data.repository.PendingCheckoutRepository get() = get()
 
     lateinit var authRepository: AuthRepository
         private set

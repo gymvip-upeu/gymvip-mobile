@@ -47,9 +47,10 @@ class OrdersCheckoutPolicyTest {
             assertEquals(retained, retained.afterDigitalResponse(link(checkoutUrl).copy(orderId = "another-order")))
         }
         val retained = assertNotNull(attempt.afterDigitalResponse(link(checkoutUrl, "UNKNOWN")))
-        assertNull(retained.afterDigitalResponse(link(checkoutUrl)))
-        assertNull(retained.afterDigitalResponse(link("", "PAID")))
-        assertNull(retained.afterDigitalResponse(link("", "EXPIRED")))
+        // A link acknowledgement is not authoritative order verification. Keep the durable command.
+        assertEquals(retained, retained.afterDigitalResponse(link(checkoutUrl)))
+        assertEquals(retained, retained.afterDigitalResponse(link("", "PAID")))
+        assertEquals(retained, retained.afterDigitalResponse(link("", "EXPIRED")))
         assertNotNull(retained.afterDigitalResponse(link("https://untrusted.test", "PENDING")))
         assertEquals(retained, retained.afterDigitalResponse(link(checkoutUrl).copy(provider = "CULQI")))
         assertEquals(retained, retained.afterDigitalResponse(link("", "PAID").copy(paymentEnvironment = "PRODUCTION")))

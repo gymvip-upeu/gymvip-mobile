@@ -1,0 +1,9 @@
+CREATE TABLE IF NOT EXISTS pending_order_checkout (
+    accountId TEXT NOT NULL,
+    backendOrigin TEXT NOT NULL,
+    requestId TEXT NOT NULL,
+    paymentMethod TEXT NOT NULL,
+    orderId TEXT,
+    notesOmitted INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (accountId, backendOrigin)
+);
