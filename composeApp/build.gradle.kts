@@ -179,8 +179,8 @@ android {
         buildConfigField("boolean", "REFERENCE_MEDIA_ENABLED", referenceMediaEnabled.toString())
         buildConfigField("String", "REFERENCE_MEDIA_BASE_URL", "\"${if(referenceMediaEnabled) referenceMediaBaseUrl else ""}\"")
         buildConfigField("String", "RECEPTION_WHATSAPP", "\"$receptionNumber\"")
-        versionCode = 16
-        versionName = "1.1.14"
+        versionCode = 17
+        versionName = "1.1.15"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
