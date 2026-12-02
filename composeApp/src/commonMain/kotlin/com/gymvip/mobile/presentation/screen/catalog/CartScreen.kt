@@ -39,6 +39,9 @@ fun CartScreen(
     culqiEnabled: Boolean = false,
     mercadoPagoSandboxEnabled: Boolean = false,
     busy: Boolean = false,
+    syncState: com.gymvip.mobile.data.repository.OfflineCartUiState = com.gymvip.mobile.data.repository.OfflineCartUiState(),
+    canCheckout: Boolean = true,
+    onSyncCart: () -> Unit = {},
     checkoutRetryPending: Boolean = false,
     checkoutReconciliationOnly: Boolean = false,
     cancellationStatuses: Map<String, String> = emptyMap(),
@@ -66,7 +69,8 @@ fun CartScreen(
 
     var selectedPaymentMethod by remember { mutableStateOf("EFECTIVO_MOSTRADOR") }
     val uriHandler = LocalUriHandler.current
-    val eligibleItems = cart.items.filter { item -> item.availableStock?.let { it >= item.quantity } == true }
+    val estimatedAmounts = syncState.offline || syncState.pendingCount > 0
+    val eligibleItems = if (estimatedAmounts) cart.items else cart.items.filter { item -> item.availableStock?.let { it >= item.quantity } == true }
     val eligibleSubtotal = ShoppingCart(eligibleItems).totalPrice
     val blockedItems = cart.items.size - eligibleItems.size
     val culqiAvailable = culqiEnabled && cart.totalPrice.cents in 600..999900
@@ -111,6 +115,9 @@ fun CartScreen(
         }
         TextButton(onClick = onRefresh, enabled = !busy) { Text("Actualizar carrito y pedidos") }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        CartSyncNotice(syncState, onSyncCart)
+        if (syncState.canCheckout) Text("Carrito sincronizado", style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary)
         errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         linkOpenError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (checkoutRetryPending) {
@@ -121,7 +128,7 @@ fun CartScreen(
             if (checkoutReconciliationOnly) {
                 TextButton(onClick = onRefresh, enabled = !busy) { Text("Consultar pedido recuperado") }
             } else if (cart.items.isEmpty()) {
-                TextButton(onClick = { onCheckoutOrder(selectedPaymentMethod, orderNotes) }, enabled = !busy) { Text("Reintentar misma solicitud") }
+                TextButton(onClick = { onCheckoutOrder(selectedPaymentMethod, orderNotes) }, enabled = !busy && canCheckout) { Text("Reintentar misma solicitud") }
             }
         }
 
@@ -183,7 +190,9 @@ fun CartScreen(
                     CartItemRow(
                         item = item,
                         onQuantityChange = onQuantityChange,
-                        enabled = !busy && !checkoutRetryPending
+                        enabled = !busy && !checkoutRetryPending,
+                        pending = item.product.id in syncState.pendingProductIds,
+                        allowUnverifiedQuantity = syncState.offline || syncState.pendingCount > 0
                     )
                 }
             }
@@ -201,7 +210,7 @@ fun CartScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Subtotal disponible",
+                            text = if (estimatedAmounts) "Subtotal estimado" else "Subtotal disponible",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -228,7 +237,7 @@ fun CartScreen(
                     )
 
                     Button(
-                        enabled = !busy && (checkoutRetryPending || blockedItems == 0),
+                        enabled = !busy && canCheckout && (checkoutRetryPending || blockedItems == 0),
                         onClick = {
                             if (checkoutReconciliationOnly) onRefresh()
                             else if (checkoutRetryPending) onCheckoutOrder(selectedPaymentMethod, orderNotes)
@@ -310,7 +319,7 @@ fun CartScreen(
                         showCheckoutDialog = false
                         onCheckoutOrder(selectedPaymentMethod, orderNotes)
                     },
-                    enabled = !busy && selectedPaymentMethod in availableMethods,
+                    enabled = !busy && canCheckout && selectedPaymentMethod in availableMethods,
                     colors = ButtonDefaults.buttonColors(containerColor = GoldPrimary)
                 ) {
                     Text("Confirmar Pedido", color = Color.Black)
@@ -640,7 +649,9 @@ private fun ActiveOrderBanner(
 private fun CartItemRow(
     item: CartItem,
     onQuantityChange: (String, Int) -> Unit,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    pending: Boolean = false,
+    allowUnverifiedQuantity: Boolean = false
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -652,7 +663,9 @@ private fun CartItemRow(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(item.product.name, style = MaterialTheme.typography.titleSmall)
-            val warning = when (val remaining = item.availableStock) {
+            if (pending) Text("Pendiente de sincronización", style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary)
+            val warning = if (allowUnverifiedQuantity) null else when (val remaining = item.availableStock) {
                 null -> "Actualiza el carrito para comprobar el stock."
                 0 -> "Agotado. Quita este producto."
                 else -> if (remaining < item.quantity) "Quedan $remaining unidades. Ajusta la cantidad." else null
@@ -680,7 +693,7 @@ private fun CartItemRow(
                     Text(item.quantity.toString(), style = MaterialTheme.typography.titleMedium)
                     IconButton(
                         onClick = { onQuantityChange(item.product.id, item.quantity + 1) },
-                        enabled = enabled && item.quantity < minOf(20, item.availableStock ?: 0)
+                        enabled = enabled && item.quantity < if (allowUnverifiedQuantity) 20 else minOf(20, item.availableStock ?: 0)
                     ) {
                         Icon(Icons.Default.Add, contentDescription = "Aumentar cantidad")
                     }

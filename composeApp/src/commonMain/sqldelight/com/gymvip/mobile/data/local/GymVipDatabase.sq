@@ -288,3 +288,47 @@ UPDATE pending_order_checkout SET orderId = ? WHERE accountId = ? AND backendOri
 
 deletePendingCheckout:
 DELETE FROM pending_order_checkout WHERE accountId = ? AND backendOrigin = ? AND requestId = ?;
+
+CREATE TABLE offline_cart_state (
+    accountId TEXT NOT NULL,
+    backendOrigin TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    PRIMARY KEY (accountId, backendOrigin)
+);
+
+selectOfflineCart:
+SELECT payload FROM offline_cart_state WHERE accountId = ? AND backendOrigin = ?;
+
+saveOfflineCart:
+INSERT OR REPLACE INTO offline_cart_state(accountId, backendOrigin, payload) VALUES (?, ?, ?);
+
+CREATE TABLE scoped_catalog_cache (
+    accountId TEXT NOT NULL,
+    backendOrigin TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    PRIMARY KEY (accountId, backendOrigin)
+);
+
+selectScopedCatalog:
+SELECT payload FROM scoped_catalog_cache WHERE accountId = ? AND backendOrigin = ?;
+
+saveScopedCatalog:
+INSERT OR REPLACE INTO scoped_catalog_cache(accountId, backendOrigin, payload) VALUES (?, ?, ?);
+
+CREATE TABLE scoped_catalog_thumbnail (
+    accountId TEXT NOT NULL,
+    backendOrigin TEXT NOT NULL,
+    path TEXT NOT NULL,
+    bytes BLOB NOT NULL,
+    PRIMARY KEY (accountId, backendOrigin, path)
+);
+
+selectScopedThumbnail:
+SELECT bytes FROM scoped_catalog_thumbnail WHERE accountId = ? AND backendOrigin = ? AND path = ?;
+
+saveScopedThumbnail:
+INSERT OR REPLACE INTO scoped_catalog_thumbnail(accountId, backendOrigin, path, bytes) VALUES (?, ?, ?, ?);
+
+trimScopedThumbnails:
+DELETE FROM scoped_catalog_thumbnail WHERE accountId = ? AND backendOrigin = ? AND path NOT IN
+    (SELECT path FROM scoped_catalog_thumbnail WHERE accountId = ? AND backendOrigin = ? ORDER BY rowid DESC LIMIT 100);

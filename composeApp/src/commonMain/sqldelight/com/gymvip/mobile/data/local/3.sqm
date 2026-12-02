@@ -1,0 +1,21 @@
+CREATE TABLE offline_cart_state (
+    accountId TEXT NOT NULL,
+    backendOrigin TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    PRIMARY KEY (accountId, backendOrigin)
+);
+
+CREATE TABLE scoped_catalog_cache (
+    accountId TEXT NOT NULL,
+    backendOrigin TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    PRIMARY KEY (accountId, backendOrigin)
+);
+
+CREATE TABLE scoped_catalog_thumbnail (
+    accountId TEXT NOT NULL,
+    backendOrigin TEXT NOT NULL,
+    path TEXT NOT NULL,
+    bytes BLOB NOT NULL,
+    PRIMARY KEY (accountId, backendOrigin, path)
+);

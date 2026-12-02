@@ -23,4 +23,6 @@ class GetCatalogUseCase(private val catalogRepository: CatalogRepository) {
     suspend fun refresh(): Result<List<Product>> {
         return catalogRepository.refreshCatalog()
     }
+
+    suspend fun cachedProducts(): List<Product> = catalogRepository.cachedProducts()
 }

@@ -1,5 +1,6 @@
 package com.gymvip.mobile.domain.model
 
+@kotlinx.serialization.Serializable
 enum class ProductCategory {
     PLAN_MEMBRESIA,
     SUPLEMENTO,
@@ -8,6 +9,7 @@ enum class ProductCategory {
     SERVICIO_ESPECIAL
 }
 
+@kotlinx.serialization.Serializable
 data class Product(
     val id: String,
     val name: String,
@@ -30,6 +32,7 @@ data class Product(
     val currentPrice: MoneyPen get() = offer?.price ?: price
 }
 
+@kotlinx.serialization.Serializable
 data class CatalogOffer(
     val id: String,
     val name: String,

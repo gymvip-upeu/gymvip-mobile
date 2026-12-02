@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.Flow
 interface CatalogRepository {
     fun observeProducts(): Flow<List<Product>>
     suspend fun refreshCatalog(): Result<List<Product>>
+    suspend fun cachedProducts(): List<Product> = emptyList()
     suspend fun getThumbnail(path: String): ByteArray
     suspend fun getProductById(id: String): Product?
     suspend fun scanSupplement(code: String): Result<AdminSupplementDto>

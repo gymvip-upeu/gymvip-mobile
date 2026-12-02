@@ -35,6 +35,7 @@ enum class FulfillmentStatus(val label: String) {
 /**
  * Línea individual en el carrito de compras de suplementos.
  */
+@kotlinx.serialization.Serializable
 data class CartItem(
     val product: Product,
     val unitPrice: MoneyPen,
@@ -47,6 +48,7 @@ data class CartItem(
 /**
  * Carrito de suplementos con cálculo de subtotales, totales y límite de cantidad (máximo 20 unidades).
  */
+@kotlinx.serialization.Serializable
 data class ShoppingCart(
     val items: List<CartItem> = emptyList()
 ) {

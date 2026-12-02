@@ -3,6 +3,7 @@ package com.gymvip.mobile.presentation.viewmodel
 import com.gymvip.mobile.domain.model.Product
 import com.gymvip.mobile.domain.model.ProductCategory
 import com.gymvip.mobile.domain.usecase.GetCatalogUseCase
+import com.gymvip.mobile.domain.error.AppError
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,7 +20,9 @@ data class CatalogUiState(
     val selectedCategory: ProductCategory? = null,
     val onlyPromotions: Boolean = false,
     val selectedSubTab: Int = 0, // 0 = productos, 1 = promociones, 2 = favoritos
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val isOffline: Boolean = false,
+    val usingCache: Boolean = false
 )
 
 class CatalogViewModel(
@@ -45,16 +48,22 @@ class CatalogViewModel(
         if (_uiState.value.isLoading) return
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
         scope.launch {
+            val cached = getCatalogUseCase.cachedProducts()
+            if (cached.isNotEmpty()) _uiState.update { it.copy(products = cached, usingCache = true) }
             getCatalogUseCase.refresh()
-                .onFailure {
+                .onFailure { error ->
+                    val canUseCache = error is AppError.Network || error is AppError.Server
                     _uiState.update { state -> state.copy(
                         isLoading = false,
-                        products = emptyList(),
-                        errorMessage = "No pudimos consultar el catálogo."
+                        products = if (canUseCache) cached else emptyList(),
+                        errorMessage = if (canUseCache && cached.isEmpty()) "Conéctate una vez para guardar el catálogo de esta cuenta."
+                            else error.message ?: "No pudimos consultar el catálogo.",
+                        isOffline = error is AppError.Network,
+                        usingCache = canUseCache && cached.isNotEmpty()
                     ) }
                 }
                 .onSuccess { products ->
-                    _uiState.update { it.copy(isLoading = false, products = products.distinctBy { product -> product.id }, errorMessage = null) }
+                    _uiState.update { it.copy(isLoading = false, products = products.distinctBy { product -> product.id }, errorMessage = null, isOffline = false, usingCache = false) }
                 }
         }
     }

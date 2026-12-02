@@ -44,6 +44,9 @@ import com.gymvip.mobile.domain.model.DigitalPaymentLink
 import com.gymvip.mobile.domain.model.OrderStatus
 import com.gymvip.mobile.domain.model.*
 import com.gymvip.mobile.data.remote.api.SupplementOrderApi
+import com.gymvip.mobile.data.repository.CartRemote
+import com.gymvip.mobile.data.repository.OfflineCartUiState
+import com.gymvip.mobile.data.sync.NetworkConnectionState
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import com.gymvip.mobile.presentation.screen.faq.FaqScreen
@@ -138,7 +141,14 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
         val inboxRevision by com.gymvip.mobile.notification.PushNavigation.inboxRevision.collectAsState()
         var requestedInboxItem by remember(profileAccountId) { mutableStateOf<String?>(null) }
         val orderScope = profileAccountId?.let { OrderCheckoutScope.fromBackend(it, com.gymvip.mobile.data.remote.api.GymVipHttpClient.baseUrl) }
-        var shoppingCart by remember(orderScope) { mutableStateOf(ShoppingCart()) }
+        val networkOnline by NetworkConnectionState.online.collectAsState()
+        val offlineCart = AppContainer.offlineCartRepository
+        val offlineCartState by remember(orderScope) {
+            orderScope?.let { offlineCart.observe(it) }
+                ?: kotlinx.coroutines.flow.MutableStateFlow(OfflineCartUiState())
+        }.collectAsState()
+        val shoppingCart = offlineCartState.cart
+        var catalogRevision by remember(orderScope) { mutableStateOf(0L) }
         var orders by remember(orderScope) { mutableStateOf<List<SupplementOrder>>(emptyList()) }
         var paymentLink by remember(orderScope) { mutableStateOf<DigitalPaymentLink?>(null) }
         var paymentConfig by remember(orderScope) { mutableStateOf(OrderPaymentConfig()) }
@@ -159,6 +169,18 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
             val scope = orderScope ?: throw kotlinx.coroutines.CancellationException("Session changed")
             return orderSessionGuard.call(scope) { token -> block(orderApi.forSession(scope.accountId, token)) }
         }
+        val cartRemote = remember(orderScope) {
+            object : CartRemote {
+                override suspend fun fetch() = orderCall { it.cart() }
+                override suspend fun setQuantity(productId: String, quantity: Int) = orderCall { it.setQuantity(productId, quantity) }
+            }
+        }
+        suspend fun syncCart(retryRejected: Boolean = false) {
+            val scope = orderScope ?: return
+            if (networkOnline == false) { offlineCart.markOffline(scope); return }
+            offlineCart.synchronize(scope, cartRemote, retryRejected)
+            if (offlineCart.observe(scope).value.canCheckout) catalogRevision++
+        }
         suspend fun refreshOrders() {
             if (refreshingOrders) return
             refreshingOrders = true
@@ -169,7 +191,8 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                     checkoutAttempt = pendingCheckouts.load(scope)
                     checkoutStorageReady = true
                 }
-                orderCall { it.cart() }.onSuccess { shoppingCart = it }.onFailure { cartError = "No pudimos actualizar el carrito. Intenta nuevamente." }
+                syncCart()
+                if (networkOnline == false || offlineCart.observe(scope).value.offline) return
                 orderCall { it.paymentConfig() }.onSuccess { paymentConfig = it }.onFailure { paymentConfig = OrderPaymentConfig() }
                 orderCall { it.orders() }.onSuccess { remote ->
                     val tracked = checkoutAttempt
@@ -209,9 +232,21 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                 refreshingOrders = false
             }
         }
-        LaunchedEffect(orderScope, authState.isAuthenticated) {
+        LaunchedEffect(orderScope, authState.isAuthenticated, networkOnline) {
             if (authState.isAuthenticated && authState.authenticatedProfile?.roles?.contains("CLIENTE") == true) {
                 refreshOrders()
+                while (networkOnline != false) {
+                    kotlinx.coroutines.delay(10_000)
+                    val state = orderScope?.let { offlineCart.observe(it).value }
+                    if (state != null && state.pendingCount > 0 && state.error == null && !orderBusy && checkoutAttempt == null) syncCart()
+                }
+            }
+        }
+        LaunchedEffect(orderScope, offlineCartState.localRevision, networkOnline) {
+            if (authState.isAuthenticated && authState.authenticatedProfile?.roles?.contains("CLIENTE") == true &&
+                offlineCartState.pendingCount > 0 && networkOnline != false && checkoutAttempt == null) {
+                kotlinx.coroutines.delay(300)
+                if (!orderBusy) syncCart()
             }
         }
         val profileViewModel = if (authState.isAuthenticated && profileAccountId != null) {
@@ -440,7 +475,10 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                         digitalPaymentLink = paymentLink,
                         culqiEnabled = paymentConfig.culqiEnabled,
                         mercadoPagoSandboxEnabled = paymentConfig.mercadoPagoSandboxEnabled,
-                        busy = orderBusy || refreshingOrders || !checkoutStorageReady,
+                        busy = orderBusy || !checkoutStorageReady,
+                        syncState = offlineCartState.copy(offline = networkOnline == false || offlineCartState.offline),
+                        canCheckout = networkOnline != false && offlineCartState.canCheckout && !refreshingOrders,
+                        onSyncCart = { coroutineScope.launch { syncCart(retryRejected = true) } },
                         checkoutRetryPending = checkoutAttempt != null,
                         checkoutReconciliationOnly = checkoutAttempt?.reconciliationOnly == true,
                         cancellationStatuses = cancelStatuses,
@@ -449,19 +487,19 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                         receiptError = receiptError,
                         errorMessage = cartError,
                         onQuantityChange = { productId, quantity ->
-                            if (checkoutStorageReady && !orderBusy && !refreshingOrders && checkoutAttempt == null) coroutineScope.launch {
-                                orderCall { it.setQuantity(productId, quantity) }.onSuccess { shoppingCart = it; cartError = null }
-                                    .onFailure { cartError = "No pudimos cambiar la cantidad. Actualiza el carrito." }
+                            if (checkoutStorageReady && !orderBusy && checkoutAttempt == null) {
+                                runCatching { orderScope?.let { offlineCart.setQuantity(it, productId, quantity) } }
+                                    .onFailure { cartError = "No pudimos guardar la cantidad en el dispositivo." }
                             }
                         },
                         onClearCart = {
-                            if (checkoutStorageReady && !orderBusy && !refreshingOrders && checkoutAttempt == null) coroutineScope.launch {
-                                orderCall { it.clearCart() }.onSuccess { shoppingCart = ShoppingCart(); cartError = null }
-                                    .onFailure { cartError = "No pudimos vaciar el carrito. Intenta nuevamente." }
+                            if (checkoutStorageReady && !orderBusy && checkoutAttempt == null) {
+                                runCatching { orderScope?.let { offlineCart.clear(it) } }
+                                    .onFailure { cartError = "No pudimos guardar los cambios del carrito." }
                             }
                         },
                         onCheckoutOrder = { method, notes ->
-                            if (checkoutStorageReady && !orderBusy && !refreshingOrders) {
+                            if (checkoutStorageReady && !orderBusy && !refreshingOrders && networkOnline != false && offlineCartState.canCheckout) {
                                 orderBusy = true
                                 val candidate = checkoutAttempt ?: OrderCheckoutAttempt(method, notes, Uuid.random().toString())
                                 coroutineScope.launch {
@@ -987,21 +1025,16 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                                     receptionWhatsAppNumber = AppContainer.configRepository.receptionWhatsAppNumber,
                                     canPurchase = isClient,
                                     cartCount = shoppingCart.totalQuantity,
+                                    cartSyncState = offlineCartState.copy(offline = networkOnline == false || offlineCartState.offline),
+                                    refreshRevision = catalogRevision,
                                     cartError = cartError,
-                                    isRefreshingCart = refreshingOrders || orderBusy,
-                                    onRetryCart = { coroutineScope.launch { refreshOrders() } },
+                                    isRefreshingCart = orderBusy,
+                                    onRetryCart = { coroutineScope.launch { syncCart(retryRejected = true) } },
                                     onOpenCart = { currentDestination = NavDestination.Cart },
                                     onAddToCart = { product ->
-                                        if (checkoutStorageReady && !orderBusy && !refreshingOrders && checkoutAttempt == null) {
-                                            orderBusy = true
-                                            coroutineScope.launch {
-                                                try {
-                                                    val quantity = shoppingCart.items.firstOrNull { it.product.id == product.id }?.quantity ?: 0
-                                                    orderCall { it.setQuantity(product.id, quantity + 1) }
-                                                        .onSuccess { shoppingCart = it; cartError = null }
-                                                        .onFailure { cartError = it.message ?: "No pudimos agregar el producto. Actualiza el carrito." }
-                                                } finally { orderBusy = false }
-                                            }
+                                        if (checkoutStorageReady && !orderBusy && checkoutAttempt == null) {
+                                            runCatching { orderScope?.let { offlineCart.add(it, product) }; cartError = null }
+                                                .onFailure { cartError = it.message ?: "No pudimos guardar el producto en este dispositivo." }
                                         } else if (checkoutAttempt != null) {
                                             cartError = "Tienes un pedido pendiente de confirmar. Abre el carrito para consultar su estado."
                                         }

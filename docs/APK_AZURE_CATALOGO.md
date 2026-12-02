@@ -1,5 +1,7 @@
 # APK móvil y web sobre Azure
 
+> Ficha de la verificación 1.1.17. La versión actual es 1.1.18 (20), con [carrito y catálogo sin conexión](CARRITO_OFFLINE.md). El script de compilación ahora genera `GYM-VIP-1.1.18-Azure-Offline.apk`.
+
 Fecha: 2 de diciembre de 2026. Rama: `JorgeQuispe/apk-final-web-azure`.
 
 ## Paquete

@@ -41,7 +41,7 @@ fun appModules(
     module {
         single<AuthRepository> { AuthRepositoryImpl(get(), get(), get(), get()) }
         single<MemberRepository> { MemberRepositoryImpl(get(), get()) }
-        single<CatalogRepository> { CatalogRepositoryImpl(get(), get()) }
+        single<CatalogRepository> { CatalogRepositoryImpl(get(), get(), get()) }
         single<FavoriteRepository> { FavoriteRepositoryImpl(get(), get(), get(), get()) }
         single<FaqRepository> { FaqRepositoryImpl(get(), get()) }
         single<InboxRepository> { InboxRepositoryImpl(get(), get()) }
@@ -49,6 +49,7 @@ fun appModules(
         single<LegalConsentRepository> { LegalConsentRepositoryImpl(get(), get()) }
         single<ConfigRepository> { ConfigRepositoryImpl(get()) }
         single { PendingCheckoutRepository(get()) }
+        single { OfflineCartRepository(get()) }
         single { EnterpriseTrainingRepository(get(), get(), get()) }
         single { com.gymvip.mobile.features.journal.JournalRepository(get()) }
     },

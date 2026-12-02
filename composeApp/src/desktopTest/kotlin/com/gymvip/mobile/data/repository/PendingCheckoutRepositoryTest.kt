@@ -157,8 +157,11 @@ class PendingCheckoutRepositoryTest {
             database.gymVipDatabaseQueries.insertOrReplacePayment("payment", "account-a", null, 1000, "EFECTIVO", null, "2026-12-02T00:00:00Z", null, "2026-12-02T00:00:00Z")
             database.gymVipDatabaseQueries.insertOrReplaceProduct("product", "Creatina", "Cache", "SUPLEMENTO", 1000, 0, null, null, "2026-12-02T00:00:00Z")
             database.gymVipDatabaseQueries.upsertPreference("account-a", "journal_entries_v1_json", "[]")
-            // The previous (v2) schema has all these tables and lacks only this additive table.
+            // Reconstruct the previous v2 fixture by removing tables added since that version.
             driver.execute(null, "DROP TABLE IF EXISTS pending_order_checkout", 0)
+            driver.execute(null, "DROP TABLE offline_cart_state", 0)
+            driver.execute(null, "DROP TABLE scoped_catalog_cache", 0)
+            driver.execute(null, "DROP TABLE scoped_catalog_thumbnail", 0)
             // Legacy Desktop installations did not set user_version; infer v2 without recreating it.
             prepareJdbcDatabase(driver, isNew = false)
             PendingCheckoutRepository(database).begin(scope, attempt())

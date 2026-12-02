@@ -184,8 +184,8 @@ android {
         targetSdk = 34
         buildConfigField("boolean", "FIREBASE_ENABLED", firebaseEnabled.toString())
         buildConfigField("String", "RECEPTION_WHATSAPP", "\"$receptionNumber\"")
-        versionCode = 19
-        versionName = "1.1.17"
+        versionCode = 20
+        versionName = "1.1.18"
         manifestPlaceholders["appLabel"] = "GYM VIP"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

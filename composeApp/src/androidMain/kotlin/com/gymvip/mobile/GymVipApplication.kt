@@ -80,6 +80,7 @@ open class GymVipApplication : Application(), SingletonImageLoader.Factory {
         val driverFactory = DatabaseDriverFactory(this)
         val secureStore = PlatformSecureTokenStore(this)
         AppContainer.initialize(driverFactory, secureStore, createClientEngine())
+        com.gymvip.mobile.data.sync.monitorCartConnection(this)
         PushDeviceRuntime.initialize(this)
         GymVipFirebaseMessagingService.createNotificationChannel(this)
     }

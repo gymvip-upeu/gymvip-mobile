@@ -1,5 +1,6 @@
 package com.gymvip.mobile.domain.model
 
+@kotlinx.serialization.Serializable
 data class MoneyPen(val cents: Long) {
     val amountInSoles: String
         get() {

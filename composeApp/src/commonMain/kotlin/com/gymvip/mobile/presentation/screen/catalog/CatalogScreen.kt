@@ -77,6 +77,8 @@ fun CatalogScreen(
     receptionWhatsAppNumber: String?,
     canPurchase: Boolean = false,
     cartCount: Int = 0,
+    cartSyncState: com.gymvip.mobile.data.repository.OfflineCartUiState = com.gymvip.mobile.data.repository.OfflineCartUiState(),
+    refreshRevision: Long = 0,
     cartError: String? = null,
     isRefreshingCart: Boolean = false,
     onRetryCart: () -> Unit = {},
@@ -86,8 +88,9 @@ fun CatalogScreen(
     var sectionsExpanded by rememberSaveable { mutableStateOf(false) }
     val catalogState by catalogViewModel.uiState.collectAsState()
     val favoritesState by favoritesViewModel.uiState.collectAsState()
+    val connectionOnline by com.gymvip.mobile.data.sync.NetworkConnectionState.online.collectAsState()
     val selectedSubTab = catalogState.selectedSubTab.takeIf { canPurchase || it < 2 } ?: 0
-    LaunchedEffect(catalogViewModel) { catalogViewModel.refresh() }
+    LaunchedEffect(catalogViewModel, refreshRevision, connectionOnline) { catalogViewModel.refresh() }
 
     Column(
         modifier = Modifier
@@ -95,9 +98,14 @@ fun CatalogScreen(
             .background(MaterialTheme.colorScheme.background)
     ) {
         OfflineBanner(
-            isOffline = catalogState.errorMessage != null,
+            isOffline = catalogState.isOffline && (!canPurchase || !cartSyncState.offline),
             pendingSyncCount = if (canPurchase) favoritesState.pendingCount else 0
         )
+        if (canPurchase) CartSyncNotice(cartSyncState, onRetryCart, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        if (catalogState.usingCache && (!canPurchase || !cartSyncState.offline)) Text(
+            "Catálogo guardado en el dispositivo · precios y disponibilidad sujetos a actualización",
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             Text("Suplementos", style = MaterialTheme.typography.headlineMedium)
             Text(
@@ -473,7 +481,7 @@ private fun CatalogTab(
             }
         }
 
-        if (state.errorMessage != null) {
+        if (state.errorMessage != null && state.products.isEmpty()) {
             Text(state.errorMessage, modifier = Modifier.padding(horizontal = 16.dp))
             OutlinedButton(onClick = onRefresh, modifier = Modifier.padding(horizontal = 16.dp)) {
                 Text("Reintentar")
@@ -595,7 +603,8 @@ private fun formatCatalogPrice(value: Float): String {
 
 @Composable
 private fun CatalogImage(product: Product, loadThumbnail: suspend (String) -> ByteArray) {
-    val bitmap by produceState<ImageBitmap?>(initialValue = null, product.imageUrl, product.id) {
+    val connectionOnline by com.gymvip.mobile.data.sync.NetworkConnectionState.online.collectAsState()
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, product.imageUrl, product.id, connectionOnline) {
         value = null
         val path = product.imageUrl ?: return@produceState
         try {
