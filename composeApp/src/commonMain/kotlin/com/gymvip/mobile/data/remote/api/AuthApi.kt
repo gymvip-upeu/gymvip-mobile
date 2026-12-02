@@ -26,7 +26,7 @@ class AuthApi(
 ) {
     private val explicitBaseUrl: String? = baseUrl
     private val baseUrl: String get() = explicitBaseUrl ?: GymVipHttpClient.baseUrl
-    suspend fun login(request: LoginRequestDto): Result<LoginResponseDto> = runCatching {
+    suspend fun login(request: LoginRequestDto): Result<LoginResponseDto> = GymVipHttpClient.safeApiCall {
         val response = client.post("$baseUrl/api/v1/auth/login") {
             contentType(ContentType.Application.Json)
             setBody(request)
@@ -38,7 +38,7 @@ class AuthApi(
         }
     }
 
-    suspend fun verifyMfaLogin(request: MfaLoginVerifyRequestDto): Result<LoginResponseDto> = runCatching {
+    suspend fun verifyMfaLogin(request: MfaLoginVerifyRequestDto): Result<LoginResponseDto> = GymVipHttpClient.safeApiCall {
         val response = client.post("$baseUrl/api/v1/auth/mfa/verify-login") {
             contentType(ContentType.Application.Json)
             setBody(request)
@@ -51,7 +51,7 @@ class AuthApi(
     }
 
 
-    suspend fun createFirstPassword(request: FirstPasswordRequestDto): Result<Unit> = runCatching {
+    suspend fun createFirstPassword(request: FirstPasswordRequestDto): Result<Unit> = GymVipHttpClient.safeApiCall {
         val response = client.post("$baseUrl/api/v1/auth/first-password") {
             contentType(ContentType.Application.Json)
             setBody(request)
@@ -59,7 +59,7 @@ class AuthApi(
         if (response.status != HttpStatusCode.NoContent) throw GymVipHttpClient.parseResponseError(response)
     }
 
-    suspend fun getCurrentUser(): Result<CurrentUserDto> = runCatching {
+    suspend fun getCurrentUser(): Result<CurrentUserDto> = GymVipHttpClient.safeApiCall {
         val response = client.get("$baseUrl/api/v1/auth/me")
         if (response.status == HttpStatusCode.OK) {
             response.body<CurrentUserDto>()
@@ -68,21 +68,21 @@ class AuthApi(
         }
     }
 
-    suspend fun logout(): Result<Unit> = runCatching {
+    suspend fun logout(): Result<Unit> = GymVipHttpClient.safeApiCall {
         val response = client.post("$baseUrl/api/v1/auth/logout")
         if (response.status != HttpStatusCode.OK && response.status != HttpStatusCode.NoContent) {
             throw GymVipHttpClient.parseResponseError(response)
         }
     }
 
-    suspend fun revokeOtherSessions(): Result<Unit> = runCatching {
+    suspend fun revokeOtherSessions(): Result<Unit> = GymVipHttpClient.safeApiCall {
         val response = client.post("$baseUrl/api/v1/auth/revoke-other-sessions")
         if (response.status != HttpStatusCode.OK && response.status != HttpStatusCode.NoContent) {
             throw GymVipHttpClient.parseResponseError(response)
         }
     }
 
-    suspend fun activateAccount(request: ActivationRequestDto): Result<Unit> = runCatching {
+    suspend fun activateAccount(request: ActivationRequestDto): Result<Unit> = GymVipHttpClient.safeApiCall {
         val response = client.post("$baseUrl/api/v1/auth/activate") {
             contentType(ContentType.Application.Json)
             setBody(request)
@@ -92,7 +92,7 @@ class AuthApi(
         }
     }
 
-    suspend fun requestPasswordReset(request: PasswordResetRequestDto): Result<PasswordResetResponseDto> = runCatching {
+    suspend fun requestPasswordReset(request: PasswordResetRequestDto): Result<PasswordResetResponseDto> = GymVipHttpClient.safeApiCall {
         val response = client.post("$baseUrl/api/v1/auth/password-reset/request") {
             contentType(ContentType.Application.Json)
             setBody(request)
@@ -115,7 +115,7 @@ class AuthApi(
         }
     }
 
-    suspend fun confirmPasswordReset(request: PasswordResetConfirmRequestDto): Result<PasswordResetConfirmResponseDto> = runCatching {
+    suspend fun confirmPasswordReset(request: PasswordResetConfirmRequestDto): Result<PasswordResetConfirmResponseDto> = GymVipHttpClient.safeApiCall {
         val response = client.post("$baseUrl/api/v1/auth/password-reset/confirm") {
             contentType(ContentType.Application.Json)
             setBody(request)

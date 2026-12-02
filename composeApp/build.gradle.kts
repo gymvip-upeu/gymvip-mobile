@@ -1,5 +1,6 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import java.util.Properties
+import java.net.URI
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
@@ -28,7 +29,15 @@ val localBuildProperties = Properties().apply {
 val debugBackendUrl = providers.gradleProperty("gymvip.backendUrl")
     .orElse(localBuildProperties.getProperty("gymvip.backendUrl", "https://gymvip-backend.onrender.com")).get()
 require(debugBackendUrl.matches(Regex("https?://[A-Za-z0-9.:-]+"))) { "gymvip.backendUrl debe ser una URL HTTP(S) sin credenciales." }
-val releaseBackendUrl = providers.gradleProperty("gymvip.releaseBackendUrl").orElse("https://gymvip-backend.onrender.com").get()
+val releaseBackendUrl = providers.gradleProperty("gymvip.releaseBackendUrl").orElse("https://gymvip-api-pilot.salmonwave-b60d55e2.westus.azurecontainerapps.io").get()
+val referenceMediaEnabled = providers.gradleProperty("gymvip.referenceMediaEnabled").orNull?.toBooleanStrictOrNull() ?: false
+val referenceMediaBaseUrl = providers.gradleProperty("gymvip.referenceMediaBaseUrl").orElse("").get()
+if (referenceMediaEnabled) {
+    val licenseFile = providers.gradleProperty("gymvip.referenceMediaLicenseFile").orNull
+    require(!licenseFile.isNullOrBlank() && file(licenseFile).isFile) { "Los medios de referencia requieren la licencia privada del titular." }
+    val mediaUri = URI(referenceMediaBaseUrl)
+    require(mediaUri.scheme == "https" && !mediaUri.host.isNullOrBlank() && mediaUri.userInfo == null && mediaUri.query == null && mediaUri.fragment == null && !referenceMediaBaseUrl.contains('"')) { "Configura el CDN HTTPS de medios autorizados, sin credenciales." }
+}
 require(releaseBackendUrl.matches(Regex("https://[A-Za-z0-9.:-]+"))) { "gymvip.releaseBackendUrl debe ser HTTPS sin credenciales." }
 val debugAppId = providers.gradleProperty("gymvip.debugApplicationId").orElse("com.gymvip.mobile").get()
 require(debugAppId == "com.gymvip.mobile" || debugAppId.startsWith("com.gymvip.mobile.")) { "Identificador Android inválido" }
@@ -167,9 +176,11 @@ android {
         minSdk = 24
         targetSdk = 34
         buildConfigField("boolean", "FIREBASE_ENABLED", firebaseEnabled.toString())
+        buildConfigField("boolean", "REFERENCE_MEDIA_ENABLED", referenceMediaEnabled.toString())
+        buildConfigField("String", "REFERENCE_MEDIA_BASE_URL", "\"${if(referenceMediaEnabled) referenceMediaBaseUrl else ""}\"")
         buildConfigField("String", "RECEPTION_WHATSAPP", "\"$receptionNumber\"")
-        versionCode = 15
-        versionName = "1.1.13"
+        versionCode = 16
+        versionName = "1.1.14"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

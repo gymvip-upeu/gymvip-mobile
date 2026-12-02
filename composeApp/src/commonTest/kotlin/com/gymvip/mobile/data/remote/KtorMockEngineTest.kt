@@ -386,9 +386,9 @@ class KtorMockEngineTest {
 
     @Test
     fun testIsAuthorizedOriginStrictValidation() {
-        val base = "https://gymvip-backend.onrender.com"
-        assertTrue(GymVipHttpClient.isAuthorizedOrigin(Url("https://gymvip-backend.onrender.com/api/v1/test"), base))
-        assertFalse(GymVipHttpClient.isAuthorizedOrigin(Url("http://gymvip-backend.onrender.com/api/v1/test"), base))
+        val base = GymVipHttpClient.baseUrl
+        assertTrue(GymVipHttpClient.isAuthorizedOrigin(Url("$base/api/v1/test"), base))
+        assertFalse(GymVipHttpClient.isAuthorizedOrigin(Url(base.replace("https:", "http:")+"/api/v1/test"), base))
         assertFalse(GymVipHttpClient.isAuthorizedOrigin(Url("https://evil-gymvip.onrender.com/api/v1/test"), base))
         assertFalse(GymVipHttpClient.isAuthorizedOrigin(Url("https://gymvip-backend.onrender.com:8443/api/v1/test"), base))
         assertFalse(GymVipHttpClient.isAuthorizedOrigin(Url("https://gymvip-backend.onrender.com.attacker.com/api/v1/test"), base))
@@ -402,7 +402,7 @@ class KtorMockEngineTest {
             respond(content = "{}", status = HttpStatusCode.OK, headers = jsonHeaders)
         }
 
-        GymVipHttpClient.baseUrl = "https://gymvip-backend.onrender.com"
+        GymVipHttpClient.baseUrl = GymVipHttpClient.PRODUCTION_SERVER_URL
         val client = GymVipHttpClient.create(
             engine = mockEngine,
             tokenStore = FakeTestTokenStore("valid_secret_token_xyz"),
@@ -410,7 +410,7 @@ class KtorMockEngineTest {
         )
 
         // Request to authorized origin
-        client.get("https://gymvip-backend.onrender.com/api/v1/secure-data")
+        client.get("${GymVipHttpClient.baseUrl}/api/v1/secure-data")
         assertEquals("Bearer valid_secret_token_xyz", capturedAuthHeader)
 
         // Request to unauthorized external origin (must NOT receive Bearer token)
