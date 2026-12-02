@@ -16,7 +16,8 @@ data class ExerciseCatalogItem(
     val steps: List<String> = emptyList(),
     val imagePath: String,
     val gifPath: String,
-    val attribution: String = ""
+    val attribution: String = "",
+    val warningText: String = ""
 )
 
 data class ExerciseCatalogFilters(

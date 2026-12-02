@@ -31,6 +31,8 @@ import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -89,6 +91,7 @@ fun ExerciseLibraryScreen(
     var loading by remember(accountId) { mutableStateOf(true) }
     var error by remember(accountId) { mutableStateOf<String?>(null) }
     var favoriteError by remember(accountId) { mutableStateOf<String?>(null) }
+    var showCredits by remember { mutableStateOf(false) }
 
     LaunchedEffect(accountId) {
         loading = true
@@ -124,6 +127,7 @@ fun ExerciseLibraryScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showCredits = true }) { Icon(Icons.Outlined.Info, contentDescription = "Fuentes de la biblioteca") }
                     IconButton(onClick = { selectedTab = if (selectedTab == 0) 1 else 0 }) {
                         Icon(
                             imageVector = if (selectedTab == 1) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
@@ -144,7 +148,7 @@ fun ExerciseLibraryScreen(
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Biblioteca de ejercicios", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Text("Explora movimientos, músculos y equipo.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Guías generales y ejercicios publicados por tu gimnasio. Tus rutinas siguen las indicaciones de tu entrenador.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedTextField(
                         value = query,
                         onValueChange = { query = it },
@@ -242,6 +246,12 @@ fun ExerciseLibraryScreen(
             )
         }
     }
+    if (showCredits) AlertDialog(
+        onDismissRequest = { showCredits = false },
+        title = { Text("Fuentes y medios") },
+        text = { Text("Biblioteca textual: exercises-dataset, Hasan Emir Yıldırım, licencia MIT. Los medios de Gym Visual necesitan una licencia independiente y están desactivados en esta entrega. Las fotos y videos publicados por el gimnasio son independientes. La guía general no modifica tus rutinas ni sustituye la orientación del entrenador.") },
+        confirmButton = { TextButton(onClick = { showCredits = false }) { Text("Entendido") } }
+    )
 }
 
 @Composable
@@ -254,19 +264,19 @@ private fun ExerciseGridCard(
     val shape = RoundedCornerShape(16.dp)
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 245.dp),
+        modifier = Modifier.fillMaxWidth(),
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column {
-            Box(Modifier.fillMaxWidth().height(132.dp)) {
+            Box(Modifier.fillMaxWidth().height(if (exercise.imagePath.isBlank() && exercise.gifPath.isBlank()) 80.dp else 132.dp)) {
                 ExerciseMedia(exercise, animated = false, modifier = Modifier.fillMaxSize())
                 Surface(
                     modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
                     shape = RoundedCornerShape(50),
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
                 ) {
-                    IconButton(onClick = onToggleFavorite, modifier = Modifier.size(44.dp)) {
+                    IconButton(onClick = onToggleFavorite, modifier = Modifier.size(48.dp)) {
                         Icon(
                             imageVector = if (favorite) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
                             contentDescription = if (favorite) "Quitar ${exercise.nameEs} de favoritos" else "Guardar ${exercise.nameEs} en favoritos",
@@ -276,6 +286,7 @@ private fun ExerciseGridCard(
                 }
             }
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(if (exercise.id.startsWith("reference:")) "Guía general" else "Del gimnasio", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(exercise.nameEs, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(exercise.target, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(exercise.equipment, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -293,7 +304,7 @@ internal fun ExerciseMedia(exercise: ExerciseCatalogItem, animated: Boolean, mod
             com.gymvip.mobile.features.training.ExerciseDto(
                 id = exercise.id, name = exercise.nameEs, muscleGroup = exercise.muscleGroup,
                 equipment = exercise.equipment, technique = exercise.steps.joinToString("\n"),
-                warnings = exercise.attribution.ifBlank { null }, imageUrl = exercise.imagePath.ifBlank { null },
+                warnings = exercise.warningText.ifBlank { null }, imageUrl = exercise.imagePath.ifBlank { null },
                 videoUrl = exercise.gifPath.ifBlank { null }
             )
         )
@@ -318,14 +329,15 @@ private fun ExerciseDetailSheet(
     val links = LocalUriHandler.current
     var videoError by remember(exercise.id) { mutableStateOf(false) }
     val matchingRoutines = remember(exercise.id, routines) {
-        routines.filter { routine -> routine.items.any { it.exerciseId == exercise.id || normalizeExerciseText(it.exerciseName) == normalizeExerciseText(exercise.nameEs) } }
+        routines.filter { routine -> !exercise.id.startsWith("reference:") && routine.items.any { it.exerciseId == exercise.id || (it.exerciseId.isNullOrBlank() && normalizeExerciseText(it.exerciseName) == normalizeExerciseText(exercise.nameEs)) } }
             .map { it.title }.distinct()
     }
     Column(
         Modifier.fillMaxWidth().heightIn(max = 760.dp).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        ExerciseMedia(exercise, animated = true, modifier = Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(18.dp)))
+        if (exercise.imagePath.isNotBlank() || exercise.gifPath.isNotBlank()) ExerciseMedia(exercise, animated = true, modifier = Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(18.dp)))
+        else Text(if (exercise.id.startsWith("reference:")) "Guía general · instrucciones disponibles sin conexión" else "Ejercicio publicado sin imagen", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.weight(1f)) {
                 Text(exercise.nameEs, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -375,7 +387,8 @@ private fun ExerciseDetailSheet(
             Text("Aparece en", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             matchingRoutines.forEach { title -> Text("• $title", style = MaterialTheme.typography.bodyMedium) }
         }
-        if (exercise.attribution.isNotBlank()) Text(exercise.attribution, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        if (exercise.warningText.isNotBlank()) Text(exercise.warningText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+        if (exercise.attribution.isNotBlank()) Text(exercise.attribution, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (isExerciseMediaUrl(exercise.gifPath)) androidx.compose.material3.OutlinedButton(onClick = {
             videoError = runCatching { links.openUri(exercise.gifPath) }.isFailure
         }) { Text("Ver video publicado por el gimnasio") }

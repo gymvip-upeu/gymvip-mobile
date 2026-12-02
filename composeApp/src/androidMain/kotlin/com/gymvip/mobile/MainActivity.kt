@@ -140,12 +140,23 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun handleNoticeIntent(intent: Intent?) {
+        if (intent?.getStringExtra("pushType") == "GYMVIP_AFFILIATION_TRACKING") {
+            val subscription = intent.getStringExtra("pushSubscriptionId") ?: return
+            val item = intent.getStringExtra("pushItemId") ?: return
+            scope.launch {
+                if (com.gymvip.mobile.notification.savedAffiliationTrackingCode(subscription) != null)
+                    PushNavigation.offerTracking(subscription, item)
+            }
+            return
+        }
         val account = intent?.getStringExtra("pushAccountId") ?: return
         val item = intent.getStringExtra("pushItemId") ?: return
         val tag = intent.getStringExtra("pushSessionTag") ?: return
         scope.launch {
-            if (PushDeviceRuntime.owns(account, tag)) {
-                if (intent.getStringExtra("pushType") == "GYMVIP_ORDERS" && item == "ORDERS") PushNavigation.offerOrders(account)
+            val type = intent.getStringExtra("pushType") ?: return@launch
+            if (PushDeviceRuntime.owns(account, tag, type, item)) {
+                if (type == "GYMVIP_AFFILIATION") PushNavigation.offerAffiliation(account, item)
+                else if (type == "GYMVIP_ORDERS" && item == "ORDERS") PushNavigation.offerOrders(account)
                 else PushNavigation.offer(account, item)
             }
         }

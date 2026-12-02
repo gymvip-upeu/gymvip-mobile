@@ -23,6 +23,7 @@ object PushDeviceRuntime {
     private val prefs get() = context.getSharedPreferences("push_registration", Context.MODE_PRIVATE)
     fun initialize(value: Context) {
         context = value.applicationContext
+        AffiliationTrackingRuntime.initialize(context)
         context.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) { scope.launch { syncPushRegistration() } }
         })
@@ -48,7 +49,7 @@ object PushDeviceRuntime {
         val jti = JSONObject(payload).getString("jti")
         MessageDigest.getInstance("SHA-256").digest(jti.toByteArray()).joinToString("") { "%02x".format(it) }
     }.getOrNull()
-    internal suspend fun owns(account: String, tag: String): Boolean {
+    internal suspend fun owns(account: String, tag: String, type: String = "GYMVIP_INBOX", item: String? = null): Boolean {
         if (!AppContainer.isInitialized) return false
         val store = AppContainer.secureTokenStore
         val jwt = store.getAccessToken() ?: return false
@@ -56,18 +57,27 @@ object PushDeviceRuntime {
             JSONObject(String(Base64.decode(jwt.split('.')[1], Base64.URL_SAFE or Base64.NO_WRAP), Charsets.UTF_8)).getLong("exp")
         }.getOrDefault(0)
         if (expires <= System.currentTimeMillis() / 1000) return false
-        return store.getAccountId() == account && store.getAccountRoles().contains("CLIENTE") &&
-            sessionTag(jwt) == tag && matchesBinding(account, tag)
+        val roles = store.getAccountRoles().toSet()
+        val permitted = if (item != null) AffiliationPushPolicy.allowed(roles, type, item)
+            else "CLIENTE" in roles || "SUPER_ADMIN" in roles
+        if (store.getAccountId() != account || !permitted || sessionTag(jwt) != tag || !matchesBinding(account, tag)) return false
+        if (type == "GYMVIP_AFFILIATION") {
+            val event = item ?: return false
+            val current = withTimeoutOrNull(8000) { AppContainer.memberApi.isCurrentAffiliationNotice(account, event, jwt).getOrDefault(false) } ?: false
+            if (!current) return false
+        }
+        return store.getAccessToken() == jwt && store.getAccountId() == account && matchesBinding(account, tag)
     }
 }
 
 actual suspend fun syncPushRegistration() {
     if (!BuildConfig.FIREBASE_ENABLED || !AppContainer.isInitialized) return
+    AffiliationTrackingRuntime.sync()
     PushDeviceRuntime.mutex.withLock {
         val store = AppContainer.secureTokenStore
         val jwt = store.getAccessToken() ?: return
         val account = store.getAccountId() ?: return
-        if (!store.getAccountRoles().contains("CLIENTE")) return
+        if (store.getAccountRoles().none { it == "CLIENTE" || it == "SUPER_ADMIN" }) return
         val tag = PushDeviceRuntime.sessionTag(jwt) ?: return
         if (PushDeviceRuntime.blocked(tag)) return
         val messaging = runCatching { FirebaseMessaging.getInstance() }.getOrNull() ?: return
@@ -79,12 +89,12 @@ actual suspend fun syncPushRegistration() {
         } ?: return
         repeat(3) { attempt ->
             if (store.getAccessToken() != jwt || store.getAccountId() != account) return
-            val result = withTimeoutOrNull(8_000) { AppContainer.memberApi.registerDevice(token) }
+            val result = withTimeoutOrNull(8_000) { AppContainer.memberApi.registerDevice(token, expectedAccount = account) }
             if (result?.isSuccess == true) {
                 if (store.getAccessToken() == jwt) {
                     val previous = PushDeviceRuntime.registeredToken()
                     PushDeviceRuntime.save(token, account, tag)
-                    if (previous != null && previous != token) withTimeoutOrNull(3_000) { AppContainer.memberApi.unregisterDevice(previous) }
+                    if (previous != null && previous != token) withTimeoutOrNull(3_000) { AppContainer.memberApi.unregisterDevice(previous, expectedAccount = account) }
                 }
                 return
             }
@@ -96,10 +106,11 @@ actual suspend fun syncPushRegistration() {
 actual suspend fun clearPushRegistration() {
     if (!AppContainer.isInitialized) return
     val token = PushDeviceRuntime.registeredToken()
+    val account = AppContainer.secureTokenStore.getAccountId()
     val tag = AppContainer.secureTokenStore.getAccessToken()?.let(PushDeviceRuntime::sessionTag)
     PushDeviceRuntime.clear(tag) // Immediate, before waiting for any registration or network call.
     withTimeoutOrNull(6_000) { PushDeviceRuntime.mutex.withLock {
-        if (token != null) withTimeoutOrNull(3_000) { AppContainer.memberApi.unregisterDevice(token) }
+        if (token != null) withTimeoutOrNull(3_000) { AppContainer.memberApi.unregisterDevice(token, expectedAccount = account) }
         if (BuildConfig.FIREBASE_ENABLED) withTimeoutOrNull(3_000) {
             suspendCancellableCoroutine<Unit> { continuation ->
                 val messaging = runCatching { FirebaseMessaging.getInstance() }.getOrNull()

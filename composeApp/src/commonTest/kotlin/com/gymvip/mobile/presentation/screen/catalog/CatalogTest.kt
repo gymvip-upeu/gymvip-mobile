@@ -57,10 +57,10 @@ class CatalogTest {
         runCurrent()
         assertEquals(listOf(whey), viewModel.uiState.value.products)
 
-        repo.result = Result.failure(IllegalStateException("offline"))
+        repo.result = Result.failure(com.gymvip.mobile.domain.error.AppError.Network("offline"))
         viewModel.refresh()
         runCurrent()
-        assertTrue(viewModel.uiState.value.products.isEmpty())
+        assertEquals(listOf(whey), viewModel.uiState.value.products)
         assertNotNull(viewModel.uiState.value.errorMessage)
 
         repo.result = Result.success(emptyList())

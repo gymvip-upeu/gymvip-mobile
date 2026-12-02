@@ -24,41 +24,26 @@ object GymVipHttpClient {
 
     /** Atributo local: nunca se transmite como header ni como parte del payload. */
     internal val expectedAccountId = io.ktor.util.AttributeKey<String>("GymVipExpectedAccountId")
+    internal val expectedAccessToken = io.ktor.util.AttributeKey<String>("GymVipExpectedAccessToken")
 
-    const val PRODUCTION_SERVER_URL = "https://gymvip-backend.onrender.com"
+    val PRODUCTION_SERVER_URL: String get() = com.gymvip.mobile.util.configuredBackendUrl
 
     private var _customBaseUrl: String? = null
 
     /**
      * URL base del backend central.
      * En compilaciones de producción (Release), está bloqueada estrictamente al servidor HTTPS aprobado.
-     * En desarrollo (Debug), permite alternar entre emulador, host local o Render.
+     * En desarrollo (Debug), permite alternar entre endpoints de prueba.
      */
     var baseUrl: String
-        get() = if (!isDevelopmentBuild) PRODUCTION_SERVER_URL else (_customBaseUrl ?: PRODUCTION_SERVER_URL)
+        get() = BackendEndpointPolicy.resolve(PRODUCTION_SERVER_URL, isDevelopmentBuild, _customBaseUrl)
         set(value) {
-            if (isDevelopmentBuild) {
-                val clean = value.trim().removeSuffix("/")
-                _customBaseUrl = clean
-            }
+            if (isDevelopmentBuild) _customBaseUrl = BackendEndpointPolicy.resolve(PRODUCTION_SERVER_URL, true, value)
         }
 
-    /**
-     * Valida si el destino de la petición corresponde al backend autorizado.
-     * Previene fuga de tokens JWT a hosts de terceros no confiables.
-     */
-    fun isAuthorizedOrigin(requestUrl: Url, configuredBaseUrl: String = baseUrl): Boolean {
-        if (!isDevelopmentBuild) {
-            val official = Url(PRODUCTION_SERVER_URL)
-            return requestUrl.protocol.name.equals("https", ignoreCase = true) &&
-                    requestUrl.host.equals(official.host, ignoreCase = true)
-        }
-        val server = Url(configuredBaseUrl)
-        return requestUrl.protocol == server.protocol &&
-                requestUrl.host.equals(server.host, ignoreCase = true) &&
-                requestUrl.port == server.port
-    }
-
+    /** JWTs are bound to the exact protocol, host and port of the current backend. */
+    fun isAuthorizedOrigin(requestUrl: Url, configuredBaseUrl: String = baseUrl): Boolean =
+        BackendEndpointPolicy.authorized(requestUrl, if (isDevelopmentBuild) configuredBaseUrl else baseUrl)
     fun create(
         engine: HttpClientEngine = getPlatformHttpEngine(),
         tokenStore: SecureTokenStore? = null,
@@ -101,7 +86,8 @@ object GymVipHttpClient {
                                 throw AppError.Unauthorized("La cuenta activa cambió; los cambios siguen pendientes.")
                             }
                             val token = tokenStore.getAccessToken()
-                            if (token.isNullOrBlank() || tokenStore.getAccountId() != expectedAccount) {
+                            if (token.isNullOrBlank() || tokenStore.getAccountId() != expectedAccount ||
+                                request.attributes.getOrNull(expectedAccessToken)?.let { it != token } == true) {
                                 throw AppError.Unauthorized("La cuenta activa cambió; los cambios siguen pendientes.")
                             }
                             request.bearerAuth(token)

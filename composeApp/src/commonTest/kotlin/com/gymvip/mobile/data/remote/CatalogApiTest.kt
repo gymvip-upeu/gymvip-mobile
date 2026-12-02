@@ -8,6 +8,13 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -16,6 +23,53 @@ import kotlin.test.assertTrue
 
 class CatalogApiTest {
     private val jsonHeaders = headersOf(HttpHeaders.ContentType, "application/json")
+
+    @Test
+    fun independentCatalogStreamsReachTheirBarrierBeforeEitherResponds() = runTest {
+        val supplementsStarted = CompletableDeferred<Unit>()
+        val promotionsStarted = CompletableDeferred<Unit>()
+        val engine = MockEngine { request ->
+            when {
+                request.url.encodedPath.endsWith("/supplements") -> {
+                    supplementsStarted.complete(Unit)
+                    promotionsStarted.await()
+                }
+                request.url.encodedPath.endsWith("/promotions") -> {
+                    assertEquals("TODAS", request.url.parameters["state"])
+                    promotionsStarted.complete(Unit)
+                    supplementsStarted.await()
+                }
+                else -> error("Unexpected catalog route")
+            }
+            respond("""{"content":[],"totalPages":1}""", HttpStatusCode.OK, jsonHeaders)
+        }
+        val client = GymVipHttpClient.create(engine = engine, enableLogging = false)
+        try {
+            // Sequential loading cannot cross this barrier and times out; no timing speed assertion.
+            val products = withContext(Dispatchers.Default) { withTimeout(2_000) { CatalogApi(client, "https://mock.gymvip.pe").getCatalogProducts().getOrThrow() } }
+            assertTrue(products.isEmpty())
+        } finally { client.close() }
+    }
+
+    @Test
+    fun failedStreamCancelsItsSiblingWithoutReturningPartialCatalog() = runTest {
+        val supplementsStarted = CompletableDeferred<Unit>()
+        val supplementsCancelled = CompletableDeferred<Unit>()
+        val client = GymVipHttpClient.create(engine = MockEngine { request ->
+            if (request.url.encodedPath.endsWith("/supplements")) {
+                supplementsStarted.complete(Unit)
+                try { awaitCancellation() } finally { supplementsCancelled.complete(Unit) }
+            } else {
+                supplementsStarted.await()
+                respond("""{"message":"Servicio no disponible"}""", HttpStatusCode.ServiceUnavailable, jsonHeaders)
+            }
+        }, enableLogging = false)
+        try {
+            val result = withContext(Dispatchers.Default) { withTimeout(2_000) { CatalogApi(client, "https://mock.gymvip.pe").getCatalogProducts() } }
+            assertTrue(result.isFailure)
+            withContext(Dispatchers.Default) { withTimeout(2_000) { supplementsCancelled.await() } }
+        } finally { client.close() }
+    }
 
     @Test
     fun promotionPriceMatchesBackendPriorityAndTieBreaks() = runTest {
@@ -39,13 +93,16 @@ class CatalogApiTest {
     @Test
     fun loadsEveryCatalogPageAndMapsBackendOffersAndImages() = runTest {
         val requests = mutableListOf<String>()
+        val requestsMutex = Mutex()
         val supplementId = "11111111-1111-4111-8111-111111111111"
         val imageId = "22222222-2222-4222-8222-222222222222"
         val promotionId = "33333333-3333-4333-8333-333333333333"
         val engine = MockEngine { request ->
             val path = request.url.encodedPath
             val page = request.url.parameters["page"] ?: "0"
-            requests += "${request.url.encodedPath}?page=$page&state=${request.url.parameters["state"].orEmpty()}"
+            requestsMutex.withLock {
+                requests += "${request.url.encodedPath}?page=$page&state=${request.url.parameters["state"].orEmpty()}"
+            }
             when {
                 path == "/api/v1/catalog/supplements" && page == "0" -> respond(
                     content = """{"content":[{"id":"$supplementId","name":"Quest Apple Pie 60 g","brand":"Quest","category":"PROTEINA","presentation":"Barra","netContent":"60 g","flavor":"Apple Pie","description":"Barra proteica","ingredients":"Proteína de leche","pricePen":14.0,"availability":"DISPONIBLE","published":true,"version":1,"updatedAtUtc":"2026-11-25T10:00:00","images":[{"id":"$imageId","filename":"quest.png","mediaType":"image/png"}]}],"totalElements":2,"page":0,"totalPages":2}
@@ -109,7 +166,10 @@ class CatalogApiTest {
                 "/api/v1/catalog/promotions?page=1&state=TODAS",
                 "/api/v1/catalog/supplements/$supplementId/images/$imageId?page=0&state="
             ),
-            requests
+            // Streams interleave, but pagination within each stream must remain ordered.
+            requests.filter { it.startsWith("/api/v1/catalog/supplements?") } +
+                requests.filter { it.startsWith("/api/v1/catalog/promotions?") } +
+                requests.filter { it.contains("/images/") }
         )
         client.close()
     }

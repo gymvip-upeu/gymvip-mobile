@@ -14,6 +14,8 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import kotlinx.serialization.Serializable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlin.math.roundToInt
 
 class CatalogApi(
@@ -25,8 +27,11 @@ class CatalogApi(
 
     suspend fun getCatalogProducts(): Result<List<ProductDto>> = GymVipHttpClient.safeApiCall {
         val pageSize = 50
-        val supplements = fetchSupplements(pageSize).associateBy { it.id }
-        val promotions = fetchPromotions(pageSize).groupBy { it.supplement.id }
+        val (supplements, promotions) = coroutineScope {
+            val supplements = async { fetchSupplements(pageSize).associateBy { it.id } }
+            val promotions = async { fetchPromotions(pageSize).groupBy { it.supplement.id } }
+            supplements.await() to promotions.await()
+        }
         supplements.values.map { supplement ->
             supplement.toProductDto(promotions[supplement.id].orEmpty())
         }

@@ -27,13 +27,13 @@ class PublishedExerciseCatalogTest {
             val db = GymVipDatabase(driver)
             val training = EnterpriseTrainingRepository(EnterpriseTrainingApi(client), db, ConfigRepositoryImpl(db))
             val library = ExerciseCatalogRepository(db, training)
-            val exercise = library.loadCatalog("a").single()
+            val exercise = library.loadCatalog("a", includeReference = false).single()
             assertEquals("server-exercise-id", exercise.id)
             assertEquals(listOf("Instrucción del gimnasio"), exercise.steps)
-            assertEquals("Precaución publicada", exercise.attribution)
+            assertEquals("Precaución publicada", exercise.warningText)
             offline = true
-            assertEquals(listOf(exercise), library.loadCatalog("a"))
-            assertTrue(runCatching { library.loadCatalog("b") }.isFailure)
+            assertEquals(listOf(exercise), library.loadCatalog("a", includeReference = false))
+            assertTrue(runCatching { library.loadCatalog("b", includeReference = false) }.isFailure)
         } finally { client.close(); driver.close() }
     }
 }

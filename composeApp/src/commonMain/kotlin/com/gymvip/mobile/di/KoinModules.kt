@@ -39,7 +39,7 @@ fun appModules(
     module {
         single<AuthRepository> { AuthRepositoryImpl(get(), get(), get(), get()) }
         single<MemberRepository> { MemberRepositoryImpl(get(), get()) }
-        single<CatalogRepository> { CatalogRepositoryImpl(get(), get()) }
+        single<CatalogRepository> { CatalogRepositoryImpl(get(), get(), get()) }
         single<FavoriteRepository> { FavoriteRepositoryImpl(get(), get(), get(), get()) }
         single<FaqRepository> { FaqRepositoryImpl(get(), get()) }
         single<InboxRepository> { InboxRepositoryImpl(get(), get()) }

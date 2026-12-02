@@ -89,7 +89,9 @@ fun CatalogScreen(
             .background(MaterialTheme.colorScheme.background)
     ) {
         OfflineBanner(
-            isOffline = catalogState.errorMessage != null,
+            isOffline = catalogState.noticeType == com.gymvip.mobile.presentation.component.ConnectionNoticeType.OFFLINE_NETWORK,
+            noticeType = catalogState.noticeType,
+            customMessage = catalogState.errorMessage,
             pendingSyncCount = if (canPurchase) favoritesState.pendingCount else 0
         )
         Row(
@@ -433,11 +435,12 @@ private fun CatalogTab(
                 Text("Reintentar")
             }
             }
-        } else if (state.isLoading && state.products.isEmpty()) {
+        }
+        if (state.isLoading && state.products.isEmpty()) {
             item(key = "loading") {
             LoadingView("Cargando catálogo...")
             }
-        } else if (visibleProducts.isEmpty() && !badLimit) {
+        } else if (visibleProducts.isEmpty() && !badLimit && state.errorMessage == null) {
             item(key = "empty") {
             EmptyView(
                 icon = Icons.Outlined.ShoppingBag,

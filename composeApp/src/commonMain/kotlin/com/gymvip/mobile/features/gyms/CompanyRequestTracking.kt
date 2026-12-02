@@ -11,6 +11,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,13 +24,21 @@ import com.gymvip.mobile.features.saas.SaasExperienceApi
 import kotlinx.coroutines.launch
 
 @Composable
-fun CompanyRequestTracking(api: SaasExperienceApi) {
-    var expanded by remember { mutableStateOf(false) }
-    var code by remember { mutableStateOf("") }
+fun CompanyRequestTracking(api: SaasExperienceApi, initialCode: String? = null) {
+    var expanded by remember(initialCode) { mutableStateOf(initialCode != null) }
+    var code by remember(initialCode) { mutableStateOf(initialCode.orEmpty()) }
     var loading by remember { mutableStateOf(false) }
     var request by remember { mutableStateOf<CompanyRequestStatusDto?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(initialCode) {
+        if (initialCode != null) {
+            loading = true; error = null
+            api.trackCompanyRequest(initialCode).onSuccess { request = it }
+                .onFailure { error = "No pudimos consultar la solicitud. Revisa el código o inténtalo nuevamente." }
+            loading = false
+        }
+    }
 
     OutlinedButton(onClick = { expanded = !expanded }) {
         Text(if (expanded) "Ocultar seguimiento" else "Consultar mi solicitud de empresa")
@@ -73,6 +82,7 @@ fun CompanyRequestTracking(api: SaasExperienceApi) {
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             request?.let {
                 Text(companyRequestStatusLabel(it.status), style = MaterialTheme.typography.titleSmall)
+                AffiliationNotifications(it.trackingCode)
                 if (it.status == "OBSERVADA") {
                     Text("La plataforma necesita información adicional. Revisa el canal de contacto de tu solicitud.")
                 }

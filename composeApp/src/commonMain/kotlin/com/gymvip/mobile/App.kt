@@ -2,6 +2,7 @@ package com.gymvip.mobile
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalNavigationDrawer
@@ -41,7 +42,10 @@ import com.gymvip.mobile.domain.model.ShoppingCart
 import com.gymvip.mobile.domain.model.SupplementOrder
 import com.gymvip.mobile.domain.model.DigitalPaymentLink
 import com.gymvip.mobile.domain.model.OrderStatus
-import kotlin.random.Random
+import com.gymvip.mobile.domain.model.*
+import com.gymvip.mobile.data.remote.api.SupplementOrderApi
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 import com.gymvip.mobile.presentation.screen.faq.FaqScreen
 import com.gymvip.mobile.presentation.screen.home.HomeScreen
 import com.gymvip.mobile.presentation.screen.inbox.InboxScreen
@@ -71,6 +75,7 @@ import com.gymvip.mobile.presentation.viewmodel.PreferencesViewModel
 import com.gymvip.mobile.presentation.viewmodel.ProfileViewModel
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalUuidApi::class)
 @Composable
 fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
     // Preferencias de tema
@@ -112,7 +117,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
         }
 
         LaunchedEffect(authState.isAuthenticated, authState.authenticatedProfile?.accountId) {
-            if (authState.isAuthenticated && authState.authenticatedProfile?.roles?.contains("CLIENTE") == true) {
+            if (authState.isAuthenticated && authState.authenticatedProfile?.roles?.any { it == "CLIENTE" || it == "SUPER_ADMIN" } == true) {
                 syncPushRegistration()
             }
         }
@@ -123,49 +128,59 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
         val profileAccountId = authState.authenticatedProfile?.accountId?.takeIf { it.isNotBlank() }
         val pendingPush by com.gymvip.mobile.notification.PushNavigation.pending.collectAsState()
         val inboxRevision by com.gymvip.mobile.notification.PushNavigation.inboxRevision.collectAsState()
+        var requestedAffiliationId by remember(profileAccountId) { mutableStateOf<String?>(null) }
         var requestedInboxItem by remember(profileAccountId) { mutableStateOf<String?>(null) }
         var shoppingCart by remember(profileAccountId) { mutableStateOf(ShoppingCart()) }
         var orders by remember(profileAccountId) { mutableStateOf<List<SupplementOrder>>(emptyList()) }
         var paymentLink by remember(profileAccountId) { mutableStateOf<DigitalPaymentLink?>(null) }
-        var culqiEnabled by remember(profileAccountId) { mutableStateOf(false) }
+        var paymentConfig by remember(profileAccountId) { mutableStateOf(OrderPaymentConfig()) }
         var cartError by remember(profileAccountId) { mutableStateOf<String?>(null) }
         var refreshingOrders by remember(profileAccountId) { mutableStateOf(false) }
-        var checkoutKey by remember(profileAccountId) { mutableStateOf<String?>(null) }
+        var checkoutAttempt by remember(profileAccountId) { mutableStateOf<OrderCheckoutAttempt?>(null) }
+        var orderBusy by remember(profileAccountId) { mutableStateOf(false) }
+        var cancelAttempts by remember(profileAccountId) { mutableStateOf<Map<String, OrderCancellationAttempt>>(emptyMap()) }
+        var cancelStatuses by remember(profileAccountId) { mutableStateOf<Map<String, String>>(emptyMap()) }
+        var paymentReceipt by remember(profileAccountId) { mutableStateOf<OrderPaymentReceipt?>(null) }
+        var receiptLoading by remember(profileAccountId) { mutableStateOf(false) }
+        var receiptError by remember(profileAccountId) { mutableStateOf<String?>(null) }
         val orderApi = AppContainer.supplementOrderApi
-        suspend fun handleCheckoutError(error: Throwable) {
-            cartError = error.message
-            if (error is com.gymvip.mobile.domain.error.AppError.Conflict) {
-                checkoutKey = null
-                orderApi.cart().onSuccess { shoppingCart = it }
-            }
+        suspend fun <T> orderCall(block: suspend (SupplementOrderApi) -> Result<T>): Result<T> {
+            val account = profileAccountId ?: throw kotlinx.coroutines.CancellationException("Session changed")
+            val store = AppContainer.secureTokenStore
+            val token = store.getAccessToken()
+            if (token.isNullOrBlank() || store.getAccountId() != account) throw kotlinx.coroutines.CancellationException("Session changed")
+            val result = block(orderApi.forSession(account, token))
+            if (store.getAccountId() != account || store.getAccessToken() != token) throw kotlinx.coroutines.CancellationException("Session changed")
+            return result
         }
         suspend fun refreshOrders() {
             if (refreshingOrders) return
             refreshingOrders = true
             cartError = null
             try {
-                orderApi.cart().onSuccess { shoppingCart = it }.onFailure { cartError = it.message }
-                orderApi.orders().onSuccess { remote ->
+                orderCall { it.cart() }.onSuccess { shoppingCart = it }.onFailure { cartError = "No pudimos actualizar el carrito. Intenta nuevamente." }
+                orderCall { it.paymentConfig() }.onSuccess { paymentConfig = it }.onFailure { paymentConfig = OrderPaymentConfig() }
+                orderCall { it.orders() }.onSuccess { remote ->
                     orders = remote.map { order ->
-                        if (order.hasPickupToken && order.orderStatus == OrderStatus.LISTO_PARA_RETIRO) {
-                            val token = orderApi.pickupToken(order.id)
-                                .onFailure { cartError = it.message }.getOrNull()
-                            order.copy(pickupToken = token, hasPickupToken = token != null)
+                        if (order.canShowPickup()) {
+                            val ticket = orderCall { it.pickupTicket(order.id) }
+                                .onFailure { cartError = "El pedido está disponible. No pudimos cargar el código de retiro; actualiza para reintentar." }.getOrNull()
+                            order.copy(pickupToken = ticket?.pickupToken, ticketMetadata = ticket?.metadata)
                         } else order
                     }
                     val digital = orders.firstOrNull { it.paymentMethod == "TARJETA_PASARELA" && it.paymentStatus == com.gymvip.mobile.domain.model.PaymentStatus.PENDIENTE }
                     if (digital != null) {
-                        orderApi.paymentLinkForOrder(digital.id).onSuccess { paymentLink = it }
-                            .onFailure { cartError = it.message }
+                        paymentLink = null
+                        orderCall { it.paymentLinkForOrder(digital.id) }.onSuccess { paymentLink = it }
+                            .onFailure { cartError = "No pudimos consultar el pago. Actualiza su estado antes de reintentar." }
                     } else paymentLink = null
-                }.onFailure { cartError = it.message }
+                }.onFailure { cartError = "No pudimos actualizar los pedidos. Intenta nuevamente." }
             } finally {
                 refreshingOrders = false
             }
         }
         LaunchedEffect(profileAccountId, authState.isAuthenticated) {
             if (authState.isAuthenticated && authState.authenticatedProfile?.roles?.contains("CLIENTE") == true) {
-                orderApi.paymentConfig().onSuccess { culqiEnabled = it }
                 refreshOrders()
             }
         }
@@ -184,6 +199,8 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
         }
 
         val parentDestination = when (val destination = currentDestination) {
+            NavDestination.CompanyRequests -> NavDestination.Main(MainTab.HOME)
+            is NavDestination.AffiliationTracking -> NavDestination.GymExplorer
             NavDestination.Settings -> NavDestination.Main(MainTab.PROFILE)
             NavDestination.Faq -> NavDestination.Settings
             NavDestination.Services, NavDestination.MemberCheckInScanner,
@@ -262,7 +279,8 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                 currentDestination !is NavDestination.Login &&
                 currentDestination !is NavDestination.PasswordRecovery &&
                 currentDestination !is NavDestination.Activation &&
-                currentDestination !is NavDestination.GymExplorer
+                currentDestination !is NavDestination.GymExplorer &&
+                currentDestination !is NavDestination.AffiliationTracking
             ) {
                 currentTab = MainTab.HOME
                 val onboardingSeen = AppContainer.configRepository.getBooleanPreference("onboarding_completed", false)
@@ -272,8 +290,17 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
 
         LaunchedEffect(pendingPush, profileAccountId, authState.isAuthenticated, currentDestination) {
             val target = pendingPush ?: return@LaunchedEffect
+            if (target.destination == com.gymvip.mobile.notification.PushDestination.AFFILIATION_TRACKING) {
+                if (!authState.isAuthenticated && com.gymvip.mobile.notification.savedAffiliationTrackingCode(target.accountId) != null)
+                    currentDestination = NavDestination.AffiliationTracking(target.accountId)
+                com.gymvip.mobile.notification.PushNavigation.clear()
+                return@LaunchedEffect
+            }
             if (!authState.isAuthenticated) return@LaunchedEffect
-            if (target.accountId != profileAccountId || authState.authenticatedProfile?.roles?.contains("CLIENTE") != true) {
+            val permittedRole = if (target.destination == com.gymvip.mobile.notification.PushDestination.AFFILIATIONS)
+                authState.authenticatedProfile?.roles?.contains("SUPER_ADMIN") == true
+                else authState.authenticatedProfile?.roles?.contains("CLIENTE") == true
+            if (target.accountId != profileAccountId || !permittedRole) {
                 com.gymvip.mobile.notification.PushNavigation.clear()
                 return@LaunchedEffect
             }
@@ -281,6 +308,12 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
             if (destination is NavDestination.Splash || destination is NavDestination.Login ||
                 destination is NavDestination.PostLoginPermissions ||
                 (destination is NavDestination.TermsAndPrivacy && destination.requiresAcceptance)) return@LaunchedEffect
+            if (target.destination == com.gymvip.mobile.notification.PushDestination.AFFILIATIONS) {
+                requestedAffiliationId = target.itemId
+                currentDestination = NavDestination.CompanyRequests
+                com.gymvip.mobile.notification.PushNavigation.clear()
+                return@LaunchedEffect
+            }
             if (target.destination == com.gymvip.mobile.notification.PushDestination.ORDERS) {
                 currentDestination = NavDestination.Cart
                 com.gymvip.mobile.notification.PushNavigation.clear()
@@ -384,45 +417,96 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                         activeOrder = orders.firstOrNull { it.orderStatus !in setOf(OrderStatus.ENTREGADO, OrderStatus.CANCELADO, OrderStatus.RECHAZADO, OrderStatus.EXPIRADO, OrderStatus.DEVUELTO) },
                         orders = orders,
                         digitalPaymentLink = paymentLink,
-                        culqiEnabled = culqiEnabled,
+                        culqiEnabled = paymentConfig.culqiEnabled,
+                        mercadoPagoSandboxEnabled = paymentConfig.mercadoPagoSandboxEnabled,
+                        busy = orderBusy || refreshingOrders,
+                        checkoutRetryPending = checkoutAttempt != null,
+                        cancellationStatuses = cancelStatuses,
+                        receipt = paymentReceipt,
+                        receiptLoading = receiptLoading,
+                        receiptError = receiptError,
                         errorMessage = cartError,
                         onQuantityChange = { productId, quantity ->
-                            coroutineScope.launch {
-                                orderApi.setQuantity(productId, quantity).onSuccess { shoppingCart = it; cartError = null }
-                                    .onFailure { cartError = it.message }
+                            if (!orderBusy && !refreshingOrders && checkoutAttempt == null) coroutineScope.launch {
+                                orderCall { it.setQuantity(productId, quantity) }.onSuccess { shoppingCart = it; cartError = null }
+                                    .onFailure { cartError = "No pudimos cambiar la cantidad. Actualiza el carrito." }
                             }
                         },
                         onClearCart = {
-                            coroutineScope.launch {
-                                orderApi.clearCart().onSuccess { shoppingCart = ShoppingCart(); cartError = null }
-                                    .onFailure { cartError = it.message }
+                            if (!orderBusy && !refreshingOrders && checkoutAttempt == null) coroutineScope.launch {
+                                orderCall { it.clearCart() }.onSuccess { shoppingCart = ShoppingCart(); cartError = null }
+                                    .onFailure { cartError = "No pudimos vaciar el carrito. Intenta nuevamente." }
                             }
                         },
                         onCheckoutOrder = { method, notes ->
-                            coroutineScope.launch {
-                                val key = checkoutKey ?: "mobile-${profileAccountId}-${Random.nextLong().toULong()}".also { checkoutKey = it }
-                                if (method == "TARJETA_PASARELA") {
-                                    orderApi.checkoutDigital(key, notes).onSuccess {
-                                        paymentLink = it
-                                        checkoutKey = null
-                                        cartError = null
-                                        refreshOrders()
-                                    }.onFailure { handleCheckoutError(it) }
-                                } else {
-                                    orderApi.checkoutCash(key, notes).onSuccess {
-                                        checkoutKey = null
-                                        cartError = null
-                                        refreshOrders()
-                                    }.onFailure { handleCheckoutError(it) }
+                            if (!orderBusy && !refreshingOrders) {
+                                orderBusy = true
+                                val attempt = checkoutAttempt ?: OrderCheckoutAttempt(method, notes, Uuid.random().toString()).also { checkoutAttempt = it }
+                                coroutineScope.launch {
+                                    try {
+                                        val result = if (attempt.method in setOf("CULQI", "MERCADOPAGO_SANDBOX", "TARJETA_PASARELA")) {
+                                            orderCall { it.checkoutDigital(attempt.requestId, attempt.notes,
+                                                if (attempt.method == "TARJETA_PASARELA") "CULQI" else attempt.method) }.onSuccess { link ->
+                                                checkoutAttempt = attempt.afterDigitalResponse(link)
+                                                if (attempt.matchesDigitalResponse(link)) paymentLink = link
+                                                cartError = null
+                                                refreshOrders()
+                                                if (checkoutAttempt != null) {
+                                                    cartError = "El resultado sigue sin confirmar. Actualiza los pedidos o reintenta la misma solicitud."
+                                                }
+                                            }
+                                        } else orderCall { it.checkoutCash(attempt.requestId, attempt.notes) }.onSuccess {
+                                            checkoutAttempt = null
+                                            cartError = null
+                                            refreshOrders()
+                                        }
+                                        result.onFailure {
+                                            if (attempt.orderId == null && (it is com.gymvip.mobile.domain.error.AppError.Conflict || it is com.gymvip.mobile.domain.error.AppError.Validation)) {
+                                                checkoutAttempt = null
+                                                refreshOrders()
+                                                cartError = "El pedido no pudo confirmarse. Revisa el carrito y los medios disponibles antes de volver a intentarlo."
+                                            } else cartError = "No pudimos confirmar el resultado. Actualiza los pedidos o reintenta la misma solicitud."
+                                        }
+                                    } finally { orderBusy = false }
                                 }
                             }
                         },
                         onRefreshPaymentLink = { coroutineScope.launch { refreshOrders() } },
                         onCancelOrder = { reason ->
                             val active = orders.firstOrNull { it.orderStatus == OrderStatus.PENDIENTE_PAGO }
-                            if (active != null) coroutineScope.launch {
-                                orderApi.cancel(active.id, reason).onSuccess { refreshOrders() }
-                                    .onFailure { cartError = it.message }
+                            if (active != null && !orderBusy && !refreshingOrders) {
+                                orderBusy = true
+                                val sandbox = active.needsSandboxCancellation(paymentLink)
+                                val attempt = cancelAttempts[active.id] ?: OrderCancellationAttempt(Uuid.random().toString(), reason).also {
+                                    cancelAttempts = cancelAttempts + (active.id to it)
+                                }
+                                coroutineScope.launch {
+                                    try {
+                                        if (sandbox) {
+                                            orderCall { it.cancelSandbox(active.id, attempt.requestId, attempt.reason) }.onSuccess {
+                                                cancelStatuses = cancelStatuses + (active.id to it.status)
+                                                refreshOrders()
+                                            }.onFailure {
+                                                cancelStatuses = cancelStatuses + (active.id to "UNKNOWN")
+                                                cartError = "No pudimos confirmar la cancelación. Actualiza el pedido o reintenta la misma solicitud."
+                                            }
+                                        } else orderCall { it.cancel(active.id, attempt.reason) }.onSuccess { refreshOrders() }
+                                            .onFailure { cartError = "No pudimos cancelar el pedido. Actualiza su estado." }
+                                    } finally { orderBusy = false }
+                                }
+                            }
+                        },
+                        onViewReceipt = { orderId ->
+                            if (!receiptLoading) {
+                                paymentReceipt = null
+                                receiptError = null
+                                receiptLoading = true
+                                coroutineScope.launch {
+                                    try {
+                                        orderCall { it.paymentReceipt(orderId) }.onSuccess { paymentReceipt = it }
+                                            .onFailure { receiptError = "No pudimos cargar la constancia. Cierra y vuelve a consultarla." }
+                                    } finally { receiptLoading = false }
+                                }
                             }
                         },
                         onRefresh = { coroutineScope.launch { refreshOrders() } },
@@ -547,6 +631,33 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                 )
             }
 
+            is NavDestination.CompanyRequests -> {
+                val profile = authState.authenticatedProfile
+                if (authState.isAuthenticated && profile != null && "SUPER_ADMIN" in profile.roles) {
+                    com.gymvip.mobile.features.saas.CompanyRequestsScreen(
+                        api = AppContainer.saasExperienceApi, accountId = profile.accountId,
+                        initialRequestId = requestedAffiliationId,
+                        onBack = { requestedAffiliationId = null; currentDestination = NavDestination.Main(MainTab.HOME) }
+                    )
+                } else LaunchedEffect(Unit) { currentDestination = NavDestination.Login }
+            }
+            is NavDestination.AffiliationTracking -> {
+                if (authState.isAuthenticated) {
+                    LaunchedEffect(Unit) { currentDestination = NavDestination.Main(MainTab.HOME) }
+                    return@GymVipTheme
+                }
+                var code by remember(dest.subscriptionId) { mutableStateOf<String?>(null) }
+                var checking by remember(dest.subscriptionId) { mutableStateOf(true) }
+                LaunchedEffect(dest.subscriptionId) {
+                    code = com.gymvip.mobile.notification.savedAffiliationTrackingCode(dest.subscriptionId)
+                    checking = false
+                }
+                com.gymvip.mobile.presentation.screen.settings.SettingsPage("Seguimiento de afiliación", { currentDestination = NavDestination.GymExplorer }) {
+                    if (checking) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+                    else if (code != null) com.gymvip.mobile.features.gyms.CompanyRequestTracking(AppContainer.saasExperienceApi, initialCode = code)
+                    else androidx.compose.material3.Text("No pudimos validar el aviso. Consulta tu solicitud con el código de seguimiento en el directorio.")
+                }
+            }
             is NavDestination.CommercialChanges -> {
                 val profile = authState.authenticatedProfile
                 val canReview = profile != null && com.gymvip.mobile.domain.model.AccountCapabilities(profile.roles, profile.permissions).canReviewCommercialChanges
@@ -704,6 +815,9 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                             canBrowseCatalog = capabilities.canBrowseCatalog,
                             canViewClasses = capabilities.canViewClasses,
                             canViewExerciseLibrary = capabilities.canViewExerciseLibrary,
+                            onCompanyRequests = if ("SUPER_ADMIN" in userRoles) {
+                                { requestedAffiliationId = null; currentDestination = NavDestination.CompanyRequests }
+                            } else null,
                             onCommercialChanges = if (capabilities.canReviewCommercialChanges) {
                                 { currentDestination = NavDestination.CommercialChanges }
                             } else null,
@@ -740,6 +854,9 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                                         currentDestination = NavDestination.Main(MainTab.INBOX)
                                     }
                                 } else null,
+                                onOpenProfile = if (currentTab != MainTab.PROFILE) {
+                                    { currentTab = MainTab.PROFILE; currentDestination = NavDestination.Main(MainTab.PROFILE) }
+                                } else null,
                                 onOpenSettings = if (currentTab == MainTab.PROFILE) {
                                     { currentDestination = NavDestination.Settings }
                                 } else null,
@@ -761,7 +878,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                         bottomBar = {
                             VipNavigationBar(
                                 currentTab = currentTab,
-                                visibleTabs = visibleTabs,
+                                visibleTabs = visibleTabs.filter { it != MainTab.PROFILE },
                                 onTabSelected = { tab ->
                                     if (tab in visibleTabs) {
                                         currentTab = tab
@@ -829,10 +946,10 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                                     onRetryCart = { coroutineScope.launch { refreshOrders() } },
                                     onOpenCart = { currentDestination = NavDestination.Cart },
                                     onAddToCart = { product ->
-                                        coroutineScope.launch {
+                                        if (!orderBusy && !refreshingOrders && checkoutAttempt == null) coroutineScope.launch {
                                             val quantity = shoppingCart.items.firstOrNull { it.product.id == product.id }?.quantity ?: 0
-                                            orderApi.setQuantity(product.id, quantity + 1).onSuccess { shoppingCart = it; cartError = null }
-                                                .onFailure { cartError = it.message }
+                                            orderCall { it.setQuantity(product.id, quantity + 1) }.onSuccess { shoppingCart = it; cartError = null }
+                                                .onFailure { cartError = "No pudimos agregar el producto. Actualiza el carrito." }
                                         }
                                     }
                                 )

@@ -5,8 +5,10 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
+import io.ktor.client.request.patch
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
@@ -29,6 +31,52 @@ class SaasExperienceApi(
             }
             response.body()
         }
+
+    suspend fun companyRequests(accountId: String, status: String? = null): Result<List<CompanyRequestDto>> =
+        execute { client.get("$baseUrl/api/v1/platform/company-requests") {
+            attributes.put(GymVipHttpClient.expectedAccountId, accountId)
+            if (!status.isNullOrBlank()) parameter("status", status)
+        } }
+
+    suspend fun companyRequest(accountId: String, id: String): Result<CompanyRequestDto> =
+        companyRequests(accountId).mapCatching { list ->
+            list.firstOrNull { it.id == id } ?: throw IllegalStateException("La solicitud ya no está disponible.")
+        }
+
+    suspend fun reviewCompanyRequest(accountId: String, id: String, status: String, notes: String): Result<Unit> =
+        GymVipHttpClient.safeApiCall {
+            require(status in setOf("EN_REVISION", "OBSERVADA", "RECHAZADA", "ARCHIVADA"))
+            require(notes.trim().length in 8..2000)
+            val response = client.patch("$baseUrl/api/v1/platform/company-requests/$id/review") {
+                attributes.put(GymVipHttpClient.expectedAccountId, accountId)
+                contentType(ContentType.Application.Json)
+                setBody(ReviewCompanyRequest(status, notes.trim()))
+            }
+            if (!response.status.isSuccess()) throw GymVipHttpClient.parseResponseError(response)
+        }
+
+    // Provisioning credentials in a server response are deliberately never deserialized or displayed.
+    suspend fun approveCompanyRequest(accountId: String, id: String, startTrial: Boolean): Result<Unit> =
+        GymVipHttpClient.safeApiCall {
+            val response = client.post("$baseUrl/api/v1/platform/company-requests/$id/approve") {
+                attributes.put(GymVipHttpClient.expectedAccountId, accountId)
+                parameter("startTrial", startTrial)
+            }
+            if (!response.status.isSuccess()) throw GymVipHttpClient.parseResponseError(response)
+        }
+
+    suspend fun subscribeAffiliation(code: String, request: AffiliationDeviceRequest): Result<AffiliationDeviceResponse> =
+        execute { client.post("$baseUrl/api/v1/public/company-requests/$code/devices") {
+            contentType(ContentType.Application.Json); setBody(request)
+        } }
+    suspend fun affiliationSubscription(code: String, installationId: String): Result<AffiliationDeviceResponse> =
+        execute { client.get("$baseUrl/api/v1/public/company-requests/$code/devices/$installationId") {
+            header("Cache-Control", "no-store")
+        } }
+    suspend fun unsubscribeAffiliation(code: String, installationId: String): Result<Unit> = GymVipHttpClient.safeApiCall {
+        val response = client.delete("$baseUrl/api/v1/public/company-requests/$code/devices/$installationId")
+        if (!response.status.isSuccess()) throw GymVipHttpClient.parseResponseError(response)
+    }
 
     suspend fun trackCompanyRequest(trackingCode: String): Result<CompanyRequestStatusDto> {
         val code = trackingCode.trim().uppercase()

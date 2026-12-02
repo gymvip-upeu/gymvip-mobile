@@ -2,6 +2,7 @@ package com.gymvip.mobile.presentation.component
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Settings
@@ -29,6 +30,7 @@ fun VipTopAppBar(
     onOpenDrawer: (() -> Unit)? = null,
     onOpenInbox: (() -> Unit)? = null,
     onOpenSettings: (() -> Unit)? = null,
+    onOpenProfile: (() -> Unit)? = null,
     onSyncClick: (() -> Unit)? = null,
     isSyncing: Boolean = false,
     unreadCount: Int? = 0
@@ -81,6 +83,11 @@ fun VipTopAppBar(
             if (onOpenSettings != null) {
                 IconButton(onClick = onOpenSettings, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Outlined.Settings, contentDescription = "Ajustes", tint = colors.onSurface)
+                }
+            }
+            if (onOpenProfile != null) {
+                IconButton(onClick = onOpenProfile, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Outlined.AccountCircle, contentDescription = "Mi perfil", tint = colors.onSurface)
                 }
             }
         },
