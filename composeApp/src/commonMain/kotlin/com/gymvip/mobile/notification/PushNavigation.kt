@@ -3,7 +3,7 @@ package com.gymvip.mobile.notification
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-enum class PushDestination { INBOX, ORDERS }
+enum class PushDestination { INBOX, ORDERS, AFFILIATIONS, AFFILIATION_TRACKING }
 data class PushTarget(val accountId: String, val itemId: String, val destination: PushDestination = PushDestination.INBOX)
 
 /** Push is a navigation hint; inbox content and ownership come from the backend/cache. */
@@ -18,6 +18,14 @@ object PushNavigation {
         if (accountId != null && itemId != null && uuid.matches(accountId) && uuid.matches(itemId)) {
             state.value = PushTarget(accountId, itemId)
         }
+    }
+    fun offerAffiliation(accountId: String, eventId: String) {
+        val requestId = AffiliationPushPolicy.requestId(eventId) ?: return
+        if (uuid.matches(accountId)) state.value = PushTarget(accountId, requestId, PushDestination.AFFILIATIONS)
+    }
+    fun offerTracking(subscriptionId: String, eventId: String) {
+        if (uuid.matches(subscriptionId) && AffiliationPushPolicy.requestId(eventId) != null)
+            state.value = PushTarget(subscriptionId, eventId, PushDestination.AFFILIATION_TRACKING)
     }
     fun clear() { state.value = null }
     fun offerOrders(accountId: String) {

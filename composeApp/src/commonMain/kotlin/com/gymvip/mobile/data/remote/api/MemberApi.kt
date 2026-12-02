@@ -5,6 +5,7 @@ import com.gymvip.mobile.domain.error.AppError
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -221,6 +222,20 @@ class MemberApi(
         response.body<UnreadCount>().unreadCount.also { require(it >= 0) }
     }
 
+    /** Both native display and tap must reject stale, read, archived or revoked platform hints. */
+    suspend fun isCurrentAffiliationNotice(accountId: String, itemId: String, sessionSnapshot: String): Result<Boolean> =
+        GymVipHttpClient.safeApiCall {
+            val response = client.get("$baseUrl/api/v1/member-app/inbox") {
+                attributes.put(GymVipHttpClient.expectedAccountId, accountId)
+                attributes.put(GymVipHttpClient.expectedAccessToken, sessionSnapshot)
+                header("Cache-Control", "no-store")
+            }
+            if (response.status != HttpStatusCode.OK) throw GymVipHttpClient.parseResponseError(response)
+            response.body<List<InboxItemDto>>().any {
+                it.id == itemId && it.accountId == accountId && it.category == "AFILIACION_EMPRESA" && !it.isRead && !it.archived
+            }
+        }
+
     suspend fun getInbox(archived: Boolean = false): Result<List<InboxItemDto>> = GymVipHttpClient.safeApiCall {
         val query = if (archived) "?archived=true" else ""
         val response = client.get("$baseUrl/api/v1/member-app/inbox$query")
@@ -308,8 +323,9 @@ class MemberApi(
     /**
      * Registra token FCM del dispositivo para avisos push (POST /api/v1/member-app/devices).
      */
-    suspend fun registerDevice(token: String, platform: String = "ANDROID", model: String = ""): Result<Unit> = GymVipHttpClient.safeApiCall {
+    suspend fun registerDevice(token: String, platform: String = "ANDROID", model: String = "", expectedAccount: String? = null): Result<Unit> = GymVipHttpClient.safeApiCall {
         val response = client.post("$baseUrl/api/v1/member-app/devices") {
+            expectedAccount?.let { attributes.put(GymVipHttpClient.expectedAccountId, it) }
             contentType(ContentType.Application.Json)
             setBody(mapOf("token" to token, "platform" to platform, "deviceModel" to model))
         }
@@ -323,8 +339,9 @@ class MemberApi(
     /**
      * Desregistra token FCM del dispositivo al cerrar sesión (POST /api/v1/member-app/devices/unregister).
      */
-    suspend fun unregisterDevice(token: String): Result<Unit> = GymVipHttpClient.safeApiCall {
+    suspend fun unregisterDevice(token: String, expectedAccount: String? = null): Result<Unit> = GymVipHttpClient.safeApiCall {
         val response = client.post("$baseUrl/api/v1/member-app/devices/unregister") {
+            expectedAccount?.let { attributes.put(GymVipHttpClient.expectedAccountId, it) }
             contentType(ContentType.Application.Json)
             setBody(mapOf("token" to token))
         }

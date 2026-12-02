@@ -2,6 +2,7 @@ package com.gymvip.mobile
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalNavigationDrawer
@@ -112,7 +113,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
         }
 
         LaunchedEffect(authState.isAuthenticated, authState.authenticatedProfile?.accountId) {
-            if (authState.isAuthenticated && authState.authenticatedProfile?.roles?.contains("CLIENTE") == true) {
+            if (authState.isAuthenticated && authState.authenticatedProfile?.roles?.any { it == "CLIENTE" || it == "SUPER_ADMIN" } == true) {
                 syncPushRegistration()
             }
         }
@@ -123,6 +124,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
         val profileAccountId = authState.authenticatedProfile?.accountId?.takeIf { it.isNotBlank() }
         val pendingPush by com.gymvip.mobile.notification.PushNavigation.pending.collectAsState()
         val inboxRevision by com.gymvip.mobile.notification.PushNavigation.inboxRevision.collectAsState()
+        var requestedAffiliationId by remember(profileAccountId) { mutableStateOf<String?>(null) }
         var requestedInboxItem by remember(profileAccountId) { mutableStateOf<String?>(null) }
         var shoppingCart by remember(profileAccountId) { mutableStateOf(ShoppingCart()) }
         var orders by remember(profileAccountId) { mutableStateOf<List<SupplementOrder>>(emptyList()) }
@@ -184,6 +186,8 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
         }
 
         val parentDestination = when (val destination = currentDestination) {
+            NavDestination.CompanyRequests -> NavDestination.Main(MainTab.HOME)
+            is NavDestination.AffiliationTracking -> NavDestination.GymExplorer
             NavDestination.Settings -> NavDestination.Main(MainTab.PROFILE)
             NavDestination.Faq -> NavDestination.Settings
             NavDestination.Services, NavDestination.MemberCheckInScanner,
@@ -262,7 +266,8 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                 currentDestination !is NavDestination.Login &&
                 currentDestination !is NavDestination.PasswordRecovery &&
                 currentDestination !is NavDestination.Activation &&
-                currentDestination !is NavDestination.GymExplorer
+                currentDestination !is NavDestination.GymExplorer &&
+                currentDestination !is NavDestination.AffiliationTracking
             ) {
                 currentTab = MainTab.HOME
                 val onboardingSeen = AppContainer.configRepository.getBooleanPreference("onboarding_completed", false)
@@ -272,8 +277,17 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
 
         LaunchedEffect(pendingPush, profileAccountId, authState.isAuthenticated, currentDestination) {
             val target = pendingPush ?: return@LaunchedEffect
+            if (target.destination == com.gymvip.mobile.notification.PushDestination.AFFILIATION_TRACKING) {
+                if (!authState.isAuthenticated && com.gymvip.mobile.notification.savedAffiliationTrackingCode(target.accountId) != null)
+                    currentDestination = NavDestination.AffiliationTracking(target.accountId)
+                com.gymvip.mobile.notification.PushNavigation.clear()
+                return@LaunchedEffect
+            }
             if (!authState.isAuthenticated) return@LaunchedEffect
-            if (target.accountId != profileAccountId || authState.authenticatedProfile?.roles?.contains("CLIENTE") != true) {
+            val permittedRole = if (target.destination == com.gymvip.mobile.notification.PushDestination.AFFILIATIONS)
+                authState.authenticatedProfile?.roles?.contains("SUPER_ADMIN") == true
+                else authState.authenticatedProfile?.roles?.contains("CLIENTE") == true
+            if (target.accountId != profileAccountId || !permittedRole) {
                 com.gymvip.mobile.notification.PushNavigation.clear()
                 return@LaunchedEffect
             }
@@ -281,6 +295,12 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
             if (destination is NavDestination.Splash || destination is NavDestination.Login ||
                 destination is NavDestination.PostLoginPermissions ||
                 (destination is NavDestination.TermsAndPrivacy && destination.requiresAcceptance)) return@LaunchedEffect
+            if (target.destination == com.gymvip.mobile.notification.PushDestination.AFFILIATIONS) {
+                requestedAffiliationId = target.itemId
+                currentDestination = NavDestination.CompanyRequests
+                com.gymvip.mobile.notification.PushNavigation.clear()
+                return@LaunchedEffect
+            }
             if (target.destination == com.gymvip.mobile.notification.PushDestination.ORDERS) {
                 currentDestination = NavDestination.Cart
                 com.gymvip.mobile.notification.PushNavigation.clear()
@@ -547,6 +567,33 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                 )
             }
 
+            is NavDestination.CompanyRequests -> {
+                val profile = authState.authenticatedProfile
+                if (authState.isAuthenticated && profile != null && "SUPER_ADMIN" in profile.roles) {
+                    com.gymvip.mobile.features.saas.CompanyRequestsScreen(
+                        api = AppContainer.saasExperienceApi, accountId = profile.accountId,
+                        initialRequestId = requestedAffiliationId,
+                        onBack = { requestedAffiliationId = null; currentDestination = NavDestination.Main(MainTab.HOME) }
+                    )
+                } else LaunchedEffect(Unit) { currentDestination = NavDestination.Login }
+            }
+            is NavDestination.AffiliationTracking -> {
+                if (authState.isAuthenticated) {
+                    LaunchedEffect(Unit) { currentDestination = NavDestination.Main(MainTab.HOME) }
+                    return@GymVipTheme
+                }
+                var code by remember(dest.subscriptionId) { mutableStateOf<String?>(null) }
+                var checking by remember(dest.subscriptionId) { mutableStateOf(true) }
+                LaunchedEffect(dest.subscriptionId) {
+                    code = com.gymvip.mobile.notification.savedAffiliationTrackingCode(dest.subscriptionId)
+                    checking = false
+                }
+                com.gymvip.mobile.presentation.screen.settings.SettingsPage("Seguimiento de afiliación", { currentDestination = NavDestination.GymExplorer }) {
+                    if (checking) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+                    else if (code != null) com.gymvip.mobile.features.gyms.CompanyRequestTracking(AppContainer.saasExperienceApi, initialCode = code)
+                    else androidx.compose.material3.Text("No pudimos validar el aviso. Consulta tu solicitud con el código de seguimiento en el directorio.")
+                }
+            }
             is NavDestination.CommercialChanges -> {
                 val profile = authState.authenticatedProfile
                 val canReview = profile != null && com.gymvip.mobile.domain.model.AccountCapabilities(profile.roles, profile.permissions).canReviewCommercialChanges
@@ -704,6 +751,9 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                             canBrowseCatalog = capabilities.canBrowseCatalog,
                             canViewClasses = capabilities.canViewClasses,
                             canViewExerciseLibrary = capabilities.canViewExerciseLibrary,
+                            onCompanyRequests = if ("SUPER_ADMIN" in userRoles) {
+                                { requestedAffiliationId = null; currentDestination = NavDestination.CompanyRequests }
+                            } else null,
                             onCommercialChanges = if (capabilities.canReviewCommercialChanges) {
                                 { currentDestination = NavDestination.CommercialChanges }
                             } else null,
@@ -740,6 +790,9 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                                         currentDestination = NavDestination.Main(MainTab.INBOX)
                                     }
                                 } else null,
+                                onOpenProfile = if (currentTab != MainTab.PROFILE) {
+                                    { currentTab = MainTab.PROFILE; currentDestination = NavDestination.Main(MainTab.PROFILE) }
+                                } else null,
                                 onOpenSettings = if (currentTab == MainTab.PROFILE) {
                                     { currentDestination = NavDestination.Settings }
                                 } else null,
@@ -761,7 +814,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                         bottomBar = {
                             VipNavigationBar(
                                 currentTab = currentTab,
-                                visibleTabs = visibleTabs,
+                                visibleTabs = visibleTabs.filter { it != MainTab.PROFILE },
                                 onTabSelected = { tab ->
                                     if (tab in visibleTabs) {
                                         currentTab = tab

@@ -49,6 +49,7 @@ fun VipDrawerContent(
     canViewClasses: Boolean = false,
     canViewExerciseLibrary: Boolean = false,
     onCommercialChanges: (() -> Unit)? = null,
+    onCompanyRequests: (() -> Unit)? = null,
     currentDestination: NavDestination,
     currentTab: MainTab,
     onSelectTab: (MainTab) -> Unit,
@@ -189,6 +190,12 @@ fun VipDrawerContent(
                 )
             }
 
+            onCompanyRequests?.let { open ->
+                DrawerSectionHeader("PLATAFORMA")
+                DrawerNavItem(label = "Afiliaciones de empresas", icon = Icons.Outlined.Badge,
+                    selected = currentDestination == NavDestination.CompanyRequests,
+                    onClick = { open(); onCloseDrawer() })
+            }
             DrawerSectionHeader("COMUNICACIONES")
             DrawerNavItem(
                 label = "Notificaciones y avisos",

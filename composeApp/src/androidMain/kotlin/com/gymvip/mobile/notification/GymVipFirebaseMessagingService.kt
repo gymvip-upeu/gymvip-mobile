@@ -47,18 +47,55 @@ class GymVipFirebaseMessagingService : FirebaseMessagingService() {
                 )
             }
         }
+        private suspend fun displayTracking(context: Context, data: Map<String, String>): Boolean {
+            val subscription = data["subscriptionId"] ?: return false
+            val item = data["itemId"] ?: return false
+            if (AffiliationPushPolicy.requestId(item) == null || AffiliationTrackingRuntime.validate(subscription) == null) return false
+            val manager = NotificationManagerCompat.from(context)
+            if (!manager.areNotificationsEnabled()) return false
+            createNotificationChannel(context)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                context.getSystemService(NotificationManager::class.java).getNotificationChannel(CHANNEL_ID)?.importance == NotificationManager.IMPORTANCE_NONE) return false
+            val key = "affiliation:$subscription:$item"
+            val seen = context.getSharedPreferences("push_seen", Context.MODE_PRIVATE)
+            if (seen.contains(key)) return false
+            val intent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                action = "com.gymvip.mobile.OPEN_TRACKING.$key"
+                putExtra("pushSubscriptionId", subscription); putExtra("pushItemId", item)
+                putExtra("pushType", "GYMVIP_AFFILIATION_TRACKING")
+            }
+            val pending = PendingIntent.getActivity(context, key.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(com.gymvip.mobile.R.drawable.ic_stat_notice).setContentTitle("GYM VIP")
+                .setContentText("Hay una actualización de tu solicitud de afiliación. Abre la app para consultarla.")
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setDefaults(NotificationCompat.DEFAULT_SOUND).setContentIntent(pending).setAutoCancel(true).setOnlyAlertOnce(true).build()
+            return synchronized(PushDeviceRuntime.displayLock) { try {
+                if (!AffiliationTrackingRuntime.matches(subscription) || seen.contains(key)) return@synchronized false
+                manager.notify(key, 0, notification)
+                val editor = seen.edit()
+                if (seen.all.size >= 200) editor.clear()
+                editor.putBoolean(key, true).commit()
+                true
+            } catch (_: SecurityException) { false } }
+        }
+
         internal suspend fun display(context: Context, data: Map<String, String>): Boolean {
-            val orders = data["type"] == "GYMVIP_ORDERS"
+            val type = data["type"] ?: return false
+            if (type == "GYMVIP_AFFILIATION_TRACKING") return displayTracking(context, data)
+            val affiliation = type == "GYMVIP_AFFILIATION"
+            val orders = type == "GYMVIP_ORDERS"
             val promo = data["type"] == "GYMVIP_PROMO"
-            if (!orders && !promo && data["type"] != "GYMVIP_INBOX") return false
+            if (!orders && !promo && !affiliation && type != "GYMVIP_INBOX") return false
             val targetChannel = if (promo) CHANNEL_PROMO_ID else CHANNEL_ID
             val account = data["accountId"] ?: return false
             val item = data["itemId"] ?: return false
             val tag = data["sessionTag"] ?: return false
-            if (!PushDeviceRuntime.owns(account, tag)) return false
+            if (!PushDeviceRuntime.owns(account, tag, type, item)) return false
             if (!orders && !promo) PushNavigation.changed()
             if (orders && item != "ORDERS") return false
-            if (!orders && !Regex("[0-9a-fA-F-]{36}").matches(item)) return false
+            if (!orders && !affiliation && !Regex("[0-9a-fA-F-]{36}").matches(item)) return false
             val manager = NotificationManagerCompat.from(context)
             if (!manager.areNotificationsEnabled()) return false
             createNotificationChannel(context)
@@ -83,6 +120,7 @@ class GymVipFirebaseMessagingService : FirebaseMessagingService() {
                 .setContentTitle(if (promo) "GYM VIP · Novedad" else "GYM VIP")
                 .setContentText(
                     when {
+                        affiliation -> "Hay una actualización de afiliación. Revisa las solicitudes de empresas."
                         orders -> "Hay una actualización en tus pedidos."
                         promo -> "Nueva promoción disponible en tu gimnasio."
                         else -> "Tienes un nuevo aviso operativo. Ábrelo en tu bandeja."

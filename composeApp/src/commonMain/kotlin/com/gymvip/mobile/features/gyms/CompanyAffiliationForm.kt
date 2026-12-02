@@ -61,6 +61,7 @@ fun CompanyAffiliationForm(api: SaasExperienceApi, onClose: () -> Unit) {
             Text(sent.trackingCode, style = MaterialTheme.typography.titleSmall)
             Text("Guarda este código. Puedes consultar tu solicitud en este directorio; revisa también el correo del contacto registrado.")
             OutlinedButton(onClick = { clipboard.setText(AnnotatedString(sent.trackingCode)) }) { Text("Copiar código de seguimiento") }
+            AffiliationNotifications(sent.trackingCode)
             Button(onClick = onClose) { Text("Volver al directorio") }
         } else {
             Text("Datos de la empresa", style = MaterialTheme.typography.titleMedium)
