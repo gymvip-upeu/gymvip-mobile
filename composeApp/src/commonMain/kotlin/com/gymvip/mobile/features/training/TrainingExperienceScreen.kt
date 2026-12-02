@@ -112,7 +112,7 @@ fun TrainingExperienceScreen(
         repository.fetchRoutines(accountId)
             .onSuccess { routines = it }
             .onFailure { statusMessage = it.message ?: "No hay conexión. Las rutinas guardadas se mostrarán si están disponibles." }
-        runCatching { exerciseRepository.loadCatalog(accountId) }.onSuccess { exercises = it }
+        runCatching { exerciseRepository.loadCatalog(accountId, includeReference = false) }.onSuccess { exercises = it }
         loading = false
     }
 

@@ -6,19 +6,35 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.coroutines.CancellationException
+import gymvip_mobile.composeapp.generated.resources.Res
+import com.gymvip.mobile.util.licensedReferenceMediaBaseUrl
 
+@OptIn(org.jetbrains.compose.resources.ExperimentalResourceApi::class)
 class ExerciseCatalogRepository(private val database: GymVipDatabase, private val training: EnterpriseTrainingRepository) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-    suspend fun loadCatalog(accountId: String): List<ExerciseCatalogItem> = training.fetchExercises(accountId)
-        .getOrThrow().map { row ->
+    private var references: List<ExerciseCatalogItem>? = null
+    suspend fun loadCatalog(accountId: String, includeReference: Boolean = true): List<ExerciseCatalogItem> {
+        require(accountId.isNotBlank()) { "Inicia sesión para consultar los ejercicios." }
+        val guides = if (includeReference) references ?: withContext(Dispatchers.Default) {
+            json.decodeFromString<List<ExerciseCatalogItem>>(Res.readBytes("files/exercise_reference_catalog.json").decodeToString())
+                .map { licensedReferenceMedia(it, licensedReferenceMediaBaseUrl) }.also { references = it }
+        } else emptyList()
+        val published = training.fetchExercises(accountId).fold(onSuccess = { it }, onFailure = {
+            if (it is CancellationException) throw it
+            if (!includeReference) throw it
+            emptyList()
+        }).map { row ->
             ExerciseCatalogItem(
                 id = row.id, nameEs = row.name, nameEn = "", category = row.muscleGroup,
                 bodyPart = row.muscleGroup, target = row.muscleGroup, equipment = row.equipment,
                 muscleGroup = row.muscleGroup, steps = row.technique.lines().filter(String::isNotBlank),
                 imagePath = row.imageUrl.orEmpty(), gifPath = row.videoUrl.orEmpty(),
-                attribution = row.warnings.orEmpty()
+                warningText = row.warnings.orEmpty()
             )
         }
+        return published + guides
+    }
 
     suspend fun favorites(accountId: String): Set<String> = withContext(Dispatchers.Default) {
         require(accountId.isNotBlank()) { "Inicia sesión para consultar tus ejercicios guardados." }
