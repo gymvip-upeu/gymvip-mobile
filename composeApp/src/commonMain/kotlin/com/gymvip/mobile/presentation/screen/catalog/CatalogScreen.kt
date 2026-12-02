@@ -70,6 +70,8 @@ fun CatalogScreen(
     favoritesViewModel: FavoritesViewModel,
     receptionWhatsAppNumber: String?,
     canPurchase: Boolean = false,
+    canEditCart: Boolean = true,
+    cartBlockReason: String? = null,
     cartCount: Int = 0,
     cartError: String? = null,
     isRefreshingCart: Boolean = false,
@@ -117,10 +119,16 @@ fun CatalogScreen(
         }
         if (cartError != null) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Text("No se pudo actualizar el carrito o tus pedidos. Puedes reintentar.", color = MaterialTheme.colorScheme.error)
+                Text(cartError, color = MaterialTheme.colorScheme.error)
                 OutlinedButton(onClick = onRetryCart, enabled = !isRefreshingCart) {
                     Text(if (isRefreshingCart) "Actualizando…" else "Reintentar carrito")
                 }
+            }
+        }
+        if (canPurchase && cartBlockReason != null && cartError == null) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text(cartBlockReason, style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = onOpenCart) { Text("Ver carrito y pedidos") }
             }
         }
 
@@ -182,7 +190,8 @@ fun CatalogScreen(
                 loadThumbnail = catalogViewModel::getThumbnail,
                 receptionWhatsAppNumber = receptionWhatsAppNumber,
                 onAddToFavorites = if (canPurchase) ({ favoritesViewModel.openAddDialog(it) }) else null,
-                onAddToCart = if (canPurchase) onAddToCart else null
+                onAddToCart = if (canPurchase) onAddToCart else null,
+                canEditCart = canEditCart
             )
             1 -> CatalogTab(
                 state = catalogState,
@@ -193,7 +202,8 @@ fun CatalogScreen(
                 loadThumbnail = catalogViewModel::getThumbnail,
                 receptionWhatsAppNumber = receptionWhatsAppNumber,
                 onAddToFavorites = if (canPurchase) ({ favoritesViewModel.openAddDialog(it) }) else null,
-                onAddToCart = if (canPurchase) onAddToCart else null
+                onAddToCart = if (canPurchase) onAddToCart else null,
+                canEditCart = canEditCart
             )
             2 -> FavoritesTab(
                 state = favoritesState,
@@ -325,7 +335,8 @@ private fun CatalogTab(
     loadThumbnail: suspend (String) -> ByteArray,
     receptionWhatsAppNumber: String?,
     onAddToFavorites: ((Product) -> Unit)?,
-    onAddToCart: ((Product) -> Unit)?
+    onAddToCart: ((Product) -> Unit)?,
+    canEditCart: Boolean
 ) {
     val scrollCategories = rememberScrollState()
     var query by remember { mutableStateOf("") }
@@ -455,7 +466,7 @@ private fun CatalogTab(
                             pair.forEach { product ->
                                 CatalogShopCard(product, finishedOnly, { selectedId = product.id },
                                     onAddToFavorites, onAddToCart, { CatalogImage(product, loadThumbnail) },
-                                    Modifier.weight(1f))
+                                    Modifier.weight(1f), canEditCart = canEditCart)
                             }
                             if (pair.size == 1) Spacer(Modifier.weight(1f))
                         }
@@ -498,7 +509,7 @@ private fun CatalogTab(
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (onAddToCart != null && product.category == ProductCategory.SUPLEMENTO && product.availability == "DISPONIBLE" && !finishedOnly) {
-                        Button(onClick = { onAddToCart(product); selectedId = null }) { Text("Añadir al carrito") }
+                        Button(onClick = { onAddToCart(product); selectedId = null }, enabled = canEditCart) { Text("Añadir al carrito") }
                     }
                     if (whatsApp != null) {
                         OutlinedButton(onClick = {

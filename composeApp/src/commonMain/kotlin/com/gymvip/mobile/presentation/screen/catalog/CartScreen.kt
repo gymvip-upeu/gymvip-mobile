@@ -39,6 +39,8 @@ fun CartScreen(
     culqiEnabled: Boolean = false,
     mercadoPagoSandboxEnabled: Boolean = false,
     busy: Boolean = false,
+    canEditDraft: Boolean = true,
+    checkoutOrderKnown: Boolean = false,
     checkoutRetryPending: Boolean = false,
     checkoutReconciliationOnly: Boolean = false,
     cancellationStatuses: Map<String, String> = emptyMap(),
@@ -51,7 +53,7 @@ fun CartScreen(
     onCheckoutOrder: (paymentMethod: String, notes: String) -> Unit = { _, _ -> },
     onRefreshPaymentLink: () -> Unit = {},
     onSubmitPaymentEvidence: (reference: String, notes: String) -> Unit = { _, _ -> },
-    onCancelOrder: (reason: String) -> Unit = {},
+    onCancelOrder: (orderId: String, reason: String) -> Unit = { _, _ -> },
     onRefresh: () -> Unit = {},
     onViewReceipt: (String) -> Unit = {},
     onBack: () -> Unit,
@@ -61,6 +63,7 @@ fun CartScreen(
     var showEvidenceDialog by remember { mutableStateOf(false) }
     var showTicketDialog by remember { mutableStateOf(false) }
     var showCancelDialog by remember { mutableStateOf(false) }
+    var cancelOrderId by remember { mutableStateOf<String?>(null) }
     var showReceiptDialog by remember { mutableStateOf(false) }
     var linkOpenError by remember { mutableStateOf<String?>(null) }
 
@@ -118,7 +121,10 @@ fun CartScreen(
                 "Recuperamos una solicitud anterior. Para proteger tu privacidad, sus notas no se guardaron y no se reenviarán. Actualiza para consultar el estado o pide ayuda al gimnasio."
                 else "Hay una solicitud de pago en seguimiento. Consulta su estado antes de confirmar otro pedido.",
                 style = MaterialTheme.typography.bodySmall)
-            if (checkoutReconciliationOnly) {
+            if (checkoutOrderKnown) {
+                Text("Puedes preparar otro carrito. Resuelve el pedido anterior antes de confirmar una compra nueva.", style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = onRefresh, enabled = !busy) { Text("Consultar pedido anterior") }
+            } else if (checkoutReconciliationOnly) {
                 TextButton(onClick = onRefresh, enabled = !busy) { Text("Consultar pedido recuperado") }
             } else if (cart.items.isEmpty()) {
                 TextButton(onClick = { onCheckoutOrder(selectedPaymentMethod, orderNotes) }, enabled = !busy) { Text("Reintentar misma solicitud") }
@@ -136,7 +142,7 @@ fun CartScreen(
                 cancellationStatus = cancellationStatuses[activeOrder.id],
                 onViewTicket = { showTicketDialog = true },
                 onSubmitEvidence = { showEvidenceDialog = true },
-                onCancelOrder = { showCancelDialog = true },
+                onCancelOrder = { cancelOrderId = activeOrder.id; showCancelDialog = true },
                 onOpenPaymentLink = { url ->
                     linkOpenError = null
                     runCatching { uriHandler.openUri(url) }.onFailure { linkOpenError = "No pudimos abrir el enlace de pago. Intenta nuevamente." }
@@ -183,7 +189,7 @@ fun CartScreen(
                     CartItemRow(
                         item = item,
                         onQuantityChange = onQuantityChange,
-                        enabled = !busy && !checkoutRetryPending
+                        enabled = !busy && canEditDraft
                     )
                 }
             }
@@ -228,9 +234,9 @@ fun CartScreen(
                     )
 
                     Button(
-                        enabled = !busy && (checkoutRetryPending || blockedItems == 0),
+                        enabled = !busy && (checkoutOrderKnown || checkoutRetryPending || blockedItems == 0),
                         onClick = {
-                            if (checkoutReconciliationOnly) onRefresh()
+                            if (checkoutOrderKnown || checkoutReconciliationOnly) onRefresh()
                             else if (checkoutRetryPending) onCheckoutOrder(selectedPaymentMethod, orderNotes)
                             else showCheckoutDialog = true
                         },
@@ -238,7 +244,8 @@ fun CartScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = GoldPrimary)
                     ) {
                         Text(
-                            text = if (checkoutReconciliationOnly) "Consultar pedido recuperado"
+                            text = if (checkoutOrderKnown) "Consultar pedido anterior"
+                                else if (checkoutReconciliationOnly) "Consultar pedido recuperado"
                                 else if (checkoutRetryPending) "Reintentar misma solicitud" else "Confirmar Pedido y Reservar Stock",
                             color = Color.Black,
                             fontWeight = FontWeight.Bold
@@ -247,7 +254,7 @@ fun CartScreen(
 
                     TextButton(
                         onClick = onClearCart,
-                        enabled = !busy && !checkoutRetryPending,
+                        enabled = !busy && canEditDraft,
                         modifier = Modifier.align(Alignment.End)
                     ) {
                         Text("Vaciar Carrito", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -461,19 +468,20 @@ fun CartScreen(
     }
 
     // Modal de Cancelación de Pedido
-    if (showCancelDialog && activeOrder != null) {
+    val cancellationOrder = orders.firstOrNull { it.id == cancelOrderId }
+    if (showCancelDialog && cancellationOrder != null) {
         AlertDialog(
             onDismissRequest = { showCancelDialog = false },
             title = { Text("Cancelar Pedido") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (activeOrder.needsSandboxCancellation(digitalPaymentLink))
+                    Text(if (cancellationOrder.needsSandboxCancellation(digitalPaymentLink))
                         "Solicitarás la cancelación de prueba. Actualiza el estado para comprobar el resultado; la solicitud no confirma la cancelación." else
-                        "¿Deseas cancelar el pedido ${activeOrder.orderNumber}?")
+                        "¿Deseas cancelar el pedido ${cancellationOrder.orderNumber}?")
                     OutlinedTextField(
                         value = cancelReasonInput,
                         onValueChange = { cancelReasonInput = it.take(500) },
-                        enabled = cancellationStatuses[activeOrder.id] != "UNKNOWN",
+                        enabled = cancellationStatuses[cancellationOrder.id] != "UNKNOWN",
                         label = { Text("Motivo de cancelación") },
                         placeholder = { Text("Ej: Cambio de opinión") },
                         modifier = Modifier.fillMaxWidth()
@@ -482,10 +490,10 @@ fun CartScreen(
             },
             confirmButton = {
                 Button(
-                    enabled = !busy,
+                    enabled = !busy && cancellationOrder.orderStatus == OrderStatus.PENDIENTE_PAGO,
                     onClick = {
                         showCancelDialog = false
-                        onCancelOrder(cancelReasonInput.ifBlank { "Cancelado por el usuario" })
+                        onCancelOrder(cancellationOrder.id, cancelReasonInput.ifBlank { "Cancelado por el usuario" })
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {

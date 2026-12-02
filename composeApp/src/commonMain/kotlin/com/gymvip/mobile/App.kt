@@ -44,6 +44,11 @@ import com.gymvip.mobile.domain.model.DigitalPaymentLink
 import com.gymvip.mobile.domain.model.OrderStatus
 import com.gymvip.mobile.domain.model.*
 import com.gymvip.mobile.data.remote.api.SupplementOrderApi
+import com.gymvip.mobile.data.repository.CartEditContext
+import com.gymvip.mobile.data.repository.CartMutation
+import com.gymvip.mobile.data.repository.CartMutationCoordinator
+import com.gymvip.mobile.data.repository.CartMutationState
+import com.gymvip.mobile.data.repository.cartEditBlockReason
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import com.gymvip.mobile.presentation.screen.faq.FaqScreen
@@ -148,12 +153,25 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
         val pendingCheckouts = AppContainer.pendingCheckoutRepository
         val orderSessionGuard = remember { com.gymvip.mobile.data.remote.api.OrderSessionGuard(AppContainer.secureTokenStore) }
         val orderApi = AppContainer.supplementOrderApi
+        val coroutineScope = rememberCoroutineScope()
+        val cartMutations = remember(orderScope) { orderScope?.let { CartMutationCoordinator(orderApi, orderSessionGuard, it) } }
+        val cartMutationState = cartMutations?.state?.collectAsState()?.value ?: CartMutationState()
+        val editContext = CartEditContext(checkoutStorageReady, orderBusy, refreshingOrders, checkoutAttempt)
+        val cartBlockReason = cartEditBlockReason(editContext, cartMutationState.isBusy)
+        fun mutateCart(action: CartMutation) {
+            val coordinator = cartMutations ?: return
+            val task = coordinator.prepare(action, shoppingCart,
+                CartEditContext(checkoutStorageReady, orderBusy, refreshingOrders, checkoutAttempt)) ?: return
+            coroutineScope.launch {
+                coordinator.execute(task).onSuccess { shoppingCart = it; cartError = null }
+            }
+        }
         suspend fun <T> orderCall(block: suspend (SupplementOrderApi) -> Result<T>): Result<T> {
             val scope = orderScope ?: throw kotlinx.coroutines.CancellationException("Session changed")
             return orderSessionGuard.call(scope) { token -> block(orderApi.forSession(scope.accountId, token)) }
         }
         suspend fun refreshOrders() {
-            if (refreshingOrders) return
+            if (refreshingOrders || cartMutations?.state?.value?.isBusy == true) return
             refreshingOrders = true
             cartError = null
             try {
@@ -162,7 +180,8 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                     checkoutAttempt = pendingCheckouts.load(scope)
                     checkoutStorageReady = true
                 }
-                orderCall { it.cart() }.onSuccess { shoppingCart = it }.onFailure { cartError = "No pudimos actualizar el carrito. Intenta nuevamente." }
+                orderCall { it.cart() }.onSuccess { shoppingCart = it; cartMutations?.clearNotice() }
+                    .onFailure { cartError = "No pudimos actualizar el carrito. Intenta nuevamente." }
                 orderCall { it.paymentConfig() }.onSuccess { paymentConfig = it }.onFailure { paymentConfig = OrderPaymentConfig() }
                 orderCall { it.orders() }.onSuccess { remote ->
                     val tracked = checkoutAttempt
@@ -177,7 +196,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                             order.copy(pickupToken = ticket?.pickupToken, ticketMetadata = ticket?.metadata)
                         } else order
                     }
-                    val digitalId = checkoutAttempt?.orderId ?: orders.firstOrNull {
+                    val digitalId = checkoutAttempt?.orderId?.takeIf { id -> orders.any { it.id == id && !it.resolvesCheckout() } } ?: orders.firstOrNull {
                         it.paymentMethod == "TARJETA_PASARELA" && it.paymentStatus == com.gymvip.mobile.domain.model.PaymentStatus.PENDIENTE
                     }?.id
                     if (digitalId != null) {
@@ -246,8 +265,6 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                 parentDestination?.let { currentDestination = it }
             }
         }
-
-        val coroutineScope = rememberCoroutineScope()
 
         // Una sesión autenticada no entra al contenido hasta aceptar términos y privacidad.
         LaunchedEffect(authState.isAuthenticated, authState.authenticatedProfile?.accountId, authState.mustChangePassword, authState.directoryOnly) {
@@ -437,33 +454,32 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                 if (authState.isAuthenticated && authState.authenticatedProfile?.roles?.contains("CLIENTE") == true) {
                     CartScreen(
                         cart = shoppingCart,
-                        activeOrder = orders.firstOrNull { it.orderStatus !in setOf(OrderStatus.ENTREGADO, OrderStatus.CANCELADO, OrderStatus.RECHAZADO, OrderStatus.EXPIRADO, OrderStatus.DEVUELTO) },
+                        activeOrder = orders.firstOrNull { it.id == checkoutAttempt?.orderId && !it.resolvesCheckout() }
+                            ?: orders.firstOrNull { it.orderStatus !in setOf(OrderStatus.ENTREGADO, OrderStatus.CANCELADO, OrderStatus.RECHAZADO, OrderStatus.EXPIRADO, OrderStatus.DEVUELTO) },
                         orders = orders,
                         digitalPaymentLink = paymentLink,
                         culqiEnabled = paymentConfig.culqiEnabled,
                         mercadoPagoSandboxEnabled = paymentConfig.mercadoPagoSandboxEnabled,
-                        busy = orderBusy || refreshingOrders || !checkoutStorageReady,
+                        busy = orderBusy || refreshingOrders || !checkoutStorageReady || cartMutationState.isBusy,
+                        canEditDraft = cartBlockReason == null,
+                        checkoutOrderKnown = !checkoutAttempt?.orderId.isNullOrBlank(),
                         checkoutRetryPending = checkoutAttempt != null,
                         checkoutReconciliationOnly = checkoutAttempt?.reconciliationOnly == true,
                         cancellationStatuses = cancelStatuses,
                         receipt = paymentReceipt,
                         receiptLoading = receiptLoading,
                         receiptError = receiptError,
-                        errorMessage = cartError,
+                        errorMessage = cartMutationState.notice ?: cartError,
                         onQuantityChange = { productId, quantity ->
-                            if (checkoutStorageReady && !orderBusy && !refreshingOrders && checkoutAttempt == null) coroutineScope.launch {
-                                orderCall { it.setQuantity(productId, quantity) }.onSuccess { shoppingCart = it; cartError = null }
-                                    .onFailure { cartError = "No pudimos cambiar la cantidad. Actualiza el carrito." }
-                            }
+                            mutateCart(CartMutation.SetQuantity(productId, quantity))
                         },
                         onClearCart = {
-                            if (checkoutStorageReady && !orderBusy && !refreshingOrders && checkoutAttempt == null) coroutineScope.launch {
-                                orderCall { it.clearCart() }.onSuccess { shoppingCart = ShoppingCart(); cartError = null }
-                                    .onFailure { cartError = "No pudimos vaciar el carrito. Intenta nuevamente." }
-                            }
+                            mutateCart(CartMutation.Clear)
                         },
                         onCheckoutOrder = { method, notes ->
-                            if (checkoutStorageReady && !orderBusy && !refreshingOrders) {
+                            if (!checkoutAttempt?.orderId.isNullOrBlank()) {
+                                coroutineScope.launch { refreshOrders() }
+                            } else if (checkoutStorageReady && !orderBusy && !refreshingOrders && cartMutations?.state?.value?.isBusy != true) {
                                 orderBusy = true
                                 val candidate = checkoutAttempt ?: OrderCheckoutAttempt(method, notes, Uuid.random().toString())
                                 coroutineScope.launch {
@@ -513,8 +529,8 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                             }
                         },
                         onRefreshPaymentLink = { coroutineScope.launch { refreshOrders() } },
-                        onCancelOrder = { reason ->
-                            val active = orders.firstOrNull { it.orderStatus == OrderStatus.PENDIENTE_PAGO }
+                        onCancelOrder = { orderId, reason ->
+                            val active = orders.firstOrNull { it.id == orderId && it.orderStatus == OrderStatus.PENDIENTE_PAGO }
                             if (active != null && !orderBusy && !refreshingOrders) {
                                 orderBusy = true
                                 val sandbox = active.needsSandboxCancellation(paymentLink)
@@ -981,17 +997,15 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                                     favoritesViewModel = favoritesViewModel,
                                     receptionWhatsAppNumber = AppContainer.configRepository.receptionWhatsAppNumber,
                                     canPurchase = userRoles.contains("CLIENTE"),
+                                    canEditCart = cartBlockReason == null,
+                                    cartBlockReason = cartBlockReason,
                                     cartCount = shoppingCart.totalQuantity,
-                                    cartError = cartError,
+                                    cartError = cartMutationState.notice ?: cartError,
                                     isRefreshingCart = refreshingOrders,
                                     onRetryCart = { coroutineScope.launch { refreshOrders() } },
                                     onOpenCart = { currentDestination = NavDestination.Cart },
                                     onAddToCart = { product ->
-                                        if (checkoutStorageReady && !orderBusy && !refreshingOrders && checkoutAttempt == null) coroutineScope.launch {
-                                            val quantity = shoppingCart.items.firstOrNull { it.product.id == product.id }?.quantity ?: 0
-                                            orderCall { it.setQuantity(product.id, quantity + 1) }.onSuccess { shoppingCart = it; cartError = null }
-                                                .onFailure { cartError = "No pudimos agregar el producto. Actualiza el carrito." }
-                                        }
+                                        mutateCart(CartMutation.Add(product.id))
                                     }
                                 )
                                 MainTab.INBOX -> InboxScreen(viewModel = inboxViewModel)
