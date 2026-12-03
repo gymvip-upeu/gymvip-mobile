@@ -693,6 +693,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                 if (authState.isAuthenticated && profile != null && "SUPER_ADMIN" in profile.roles) {
                     com.gymvip.mobile.features.saas.CompanyRequestsScreen(
                         api = AppContainer.saasExperienceApi, accountId = profile.accountId,
+                        tokenStore = AppContainer.secureTokenStore,
                         initialRequestId = requestedAffiliationId,
                         onBack = { requestedAffiliationId = null; currentDestination = NavDestination.Main(MainTab.HOME) }
                     )

@@ -86,8 +86,10 @@ fun CompanyRequestTracking(api: SaasExperienceApi, initialCode: String? = null) 
                 if (it.status == "OBSERVADA") {
                     Text("La plataforma necesita información adicional. Revisa el canal de contacto de tu solicitud.")
                 }
-                if (it.status in setOf("APROBADA", "INVITACION_ENVIADA")) {
-                    Text("Revisa la invitación de activación enviada a tu contacto registrado.")
+                when (it.status) {
+                    "APROBADA" -> Text("El contacto podrá activar su acceso cuando reciba el enlace por correo.")
+                    "INVITACION_ENVIADA" -> Text("Abre el enlace de activación desde el correo del contacto registrado.")
+                    else -> Unit
                 }
             }
         }

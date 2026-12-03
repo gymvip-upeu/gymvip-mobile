@@ -67,7 +67,7 @@ fun GymsExplorerScreen(
     onBack: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    var affiliationOpen by remember { mutableStateOf(false) }
+    var affiliationOpen by remember(accountId) { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var districtFilter by remember { mutableStateOf("") }
     var cityFilter by remember { mutableStateOf("") }
@@ -134,7 +134,7 @@ fun GymsExplorerScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (affiliationOpen) {
-                CompanyAffiliationForm(saasApi, onClose = { affiliationOpen = false })
+                CompanyAffiliationForm(saasApi, accountId, onClose = { affiliationOpen = false })
                 return@Column
             }
             OutlinedButton(onClick = { affiliationOpen = true }) { Text("Afiliar mi empresa") }

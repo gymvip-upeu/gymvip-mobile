@@ -1,6 +1,7 @@
 package com.gymvip.mobile.features.saas
 
 import com.gymvip.mobile.data.remote.api.GymVipHttpClient
+import com.gymvip.mobile.domain.error.AppError
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.delete
@@ -16,6 +17,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
 
 class SaasExperienceApi(
     private val client: HttpClient,
@@ -32,6 +34,29 @@ class SaasExperienceApi(
             response.body()
         }
 
+    suspend fun lookupCompanyRuc(ruc: String): Result<CompanyRucLookup> = GymVipHttpClient.safeApiCall {
+        if (!isValidCompanyRuc(ruc)) throw AppError.Validation("Revisa los 11 dígitos del RUC.")
+        val response = client.post("$baseUrl/api/v1/public/company-ruc/lookup") {
+            contentType(ContentType.Application.Json)
+            setBody(CompanyRucLookupRequest(ruc))
+        }
+        val unavailable = "No pudimos consultar el RUC. Puedes presentar los datos declarados."
+        if (response.status.value !in setOf(200, 400, 404, 429, 502, 503)) {
+            throw AppError.Server(response.status.value, unavailable)
+        }
+        val payload = try {
+            response.body<CompanyRucLookup>()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            throw AppError.Server(response.status.value, unavailable)
+        }
+        if (payload.success != response.status.isSuccess() || payload.success && payload.ruc != ruc) {
+            throw AppError.Server(response.status.value, unavailable)
+        }
+        payload
+    }
+
     suspend fun companyRequests(accountId: String, status: String? = null): Result<List<CompanyRequestDto>> =
         execute { client.get("$baseUrl/api/v1/platform/company-requests") {
             attributes.put(GymVipHttpClient.expectedAccountId, accountId)
@@ -43,27 +68,48 @@ class SaasExperienceApi(
             list.firstOrNull { it.id == id } ?: throw IllegalStateException("La solicitud ya no está disponible.")
         }
 
-    suspend fun reviewCompanyRequest(accountId: String, id: String, status: String, notes: String): Result<Unit> =
+    suspend fun reviewCompanyRequest(
+        accountId: String,
+        id: String,
+        status: String,
+        notes: String,
+        expectedAccessToken: String? = null
+    ): Result<Unit> =
         GymVipHttpClient.safeApiCall {
             require(status in setOf("EN_REVISION", "OBSERVADA", "RECHAZADA", "ARCHIVADA"))
             require(notes.trim().length in 8..2000)
             val response = client.patch("$baseUrl/api/v1/platform/company-requests/$id/review") {
                 attributes.put(GymVipHttpClient.expectedAccountId, accountId)
+                expectedAccessToken?.let { attributes.put(GymVipHttpClient.expectedAccessToken, it) }
                 contentType(ContentType.Application.Json)
                 setBody(ReviewCompanyRequest(status, notes.trim()))
             }
             if (!response.status.isSuccess()) throw GymVipHttpClient.parseResponseError(response)
         }
 
-    // Provisioning credentials in a server response are deliberately never deserialized or displayed.
-    suspend fun approveCompanyRequest(accountId: String, id: String, startTrial: Boolean): Result<Unit> =
-        GymVipHttpClient.safeApiCall {
-            val response = client.post("$baseUrl/api/v1/platform/company-requests/$id/approve") {
+    suspend fun approveCompanyRequest(
+        accountId: String,
+        id: String,
+        startTrial: Boolean,
+        command: ApproveCompanyRequest,
+        expectedAccessToken: String
+    ): Result<CompanyApprovalResult> {
+        if (!command.contactAuthorized) return Result.failure(AppError.Validation("Autoriza al contacto para continuar."))
+        return execute<CompanyApprovalResult> {
+            client.post("$baseUrl/api/v1/platform/company-requests/$id/approve") {
                 attributes.put(GymVipHttpClient.expectedAccountId, accountId)
+                attributes.put(GymVipHttpClient.expectedAccessToken, expectedAccessToken)
                 parameter("startTrial", startTrial)
+                contentType(ContentType.Application.Json)
+                setBody(command)
             }
-            if (!response.status.isSuccess()) throw GymVipHttpClient.parseResponseError(response)
+        }.mapCatching { result ->
+            if (result.requestId != id) {
+                throw AppError.Server(502, "La respuesta no corresponde a la solicitud.")
+            }
+            result
         }
+    }
 
     suspend fun subscribeAffiliation(code: String, request: AffiliationDeviceRequest): Result<AffiliationDeviceResponse> =
         execute { client.post("$baseUrl/api/v1/public/company-requests/$code/devices") {
@@ -93,7 +139,7 @@ class SaasExperienceApi(
         if (!request.legalAccepted || request.legalVersion.isBlank()) {
             return Result.failure(IllegalArgumentException("Revisa y acepta los términos vigentes para continuar."))
         }
-        if (!request.ruc.matches(Regex("[0-9]{11}")) || request.businessName.isBlank() ||
+        if (!isValidCompanyRuc(request.ruc) || request.businessName.isBlank() ||
             request.city.isBlank() || request.district.isBlank() || request.contactName.isBlank() ||
             !request.contactEmail.matches(Regex("[^@ ]+@[^@ ]+[.][^@ ]+")) ||
             !request.contactPhone.matches(Regex("[+]?[0-9]{9,15}")) ||
