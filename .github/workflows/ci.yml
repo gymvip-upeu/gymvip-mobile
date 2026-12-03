@@ -19,6 +19,7 @@ jobs:
   test:
     name: Test Kotlin Multiplatform
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout Código Fuente
@@ -33,7 +34,17 @@ jobs:
       - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Ejecutar Pruebas Unitarias y Compilación Debug
-        run: |
-          chmod +x ./gradlew
-          ./gradlew :composeApp:testDebugUnitTest :composeApp:testReleaseUnitTest :composeApp:desktopTest :composeApp:assembleDebug --stacktrace
+      - name: Preparar Gradle Wrapper
+        run: chmod +x ./gradlew
+
+      - name: Pruebas Unitarias Android Debug
+        run: ./gradlew :composeApp:testDebugUnitTest --stacktrace --max-workers=1 -Pkotlin.daemon.jvmargs=-Xmx3g
+
+      - name: Pruebas Unitarias Android Release
+        run: ./gradlew :composeApp:testReleaseUnitTest --stacktrace --max-workers=1 -Pkotlin.daemon.jvmargs=-Xmx3g
+
+      - name: Pruebas Unitarias Escritorio
+        run: ./gradlew :composeApp:desktopTest --stacktrace --max-workers=1 -Pkotlin.daemon.jvmargs=-Xmx3g
+
+      - name: Compilar Android Debug
+        run: ./gradlew :composeApp:assembleDebug --stacktrace --max-workers=1 -Pkotlin.daemon.jvmargs=-Xmx3g
