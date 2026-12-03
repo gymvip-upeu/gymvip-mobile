@@ -29,6 +29,7 @@ interface ConfigRepository {
 
     fun getPreferredBranchName(): Flow<String?>
     suspend fun setPreferredBranch(branchId: String?, branchName: String?)
+    suspend fun setPreferredBranchForAccount(accountId: String, branchId: String, branchName: String) = setPreferredBranch(branchId, branchName)
     
     // Preferencias de banderas (onboarding, ayudas contextuales, permisos)
     suspend fun getBooleanPreference(key: String, defaultValue: Boolean = false): Boolean

@@ -14,7 +14,8 @@ data class PublishedBranchDto(
     val phone: String? = null,
     val scheduleSummary: String? = null,
     val servicesSummary: String? = null,
-    val capacity: Int = 100
+    val capacity: Int = 100,
+    val status: String = "ACTIVO"
 )
 
 @Serializable

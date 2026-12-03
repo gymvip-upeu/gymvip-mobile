@@ -136,7 +136,12 @@ data class OrderPickupTicket(val pickupToken: String, val metadata: PickupTicket
 data class OrderPaymentReceipt(val orderId: String, val orderNumber: String, val organizationName: String,
     val branchName: String, val verifiedAtUtc: String, val total: MoneyPen, val verifiedAmount: MoneyPen,
     val paymentStatus: String, val financialReviewRequired: Boolean, val paymentEnvironment: String,
-    val items: List<OrderItemSnapshot>)
+    val items: List<OrderItemSnapshot>,
+    val organizationTaxId: String? = null, val branchAddress: String? = null,
+    val customerName: String? = null, val customerDocumentMasked: String? = null,
+    val paymentMethod: String? = null, val paymentReference: String? = null,
+    val subtotal: MoneyPen? = null, val discount: MoneyPen? = null,
+    val pickupStatus: String? = null, val disclaimer: String? = null)
 
 data class SandboxOrderAction(val status: String, val paymentEnvironment: String)
 

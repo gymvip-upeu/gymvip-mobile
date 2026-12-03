@@ -272,6 +272,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
             NavDestination.Services, NavDestination.MemberCheckInScanner,
             NavDestination.ClassReservations -> NavDestination.Main(MainTab.HOME)
             NavDestination.GymExplorer -> if (authState.isAuthenticated) NavDestination.Main(MainTab.HOME) else NavDestination.Login
+            NavDestination.BranchPicker -> NavDestination.Main(MainTab.HOME)
             NavDestination.MemberSignup -> NavDestination.Login
             NavDestination.ExerciseCatalog, NavDestination.TrainingProgress -> NavDestination.Main(MainTab.TRAINING)
             NavDestination.CommercialChanges, NavDestination.EditProfile, NavDestination.Preferences, NavDestination.Permissions,
@@ -599,6 +600,15 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                 )
             }
 
+            is NavDestination.BranchPicker -> {
+                com.gymvip.mobile.features.gyms.BranchPickerScreen(
+                    accountId = profileAccountId.orEmpty(),
+                    assignedBranchId = authState.authenticatedProfile?.branchId,
+                    repository = AppContainer.branchSelectionRepository,
+                    onSelected = { currentDestination = NavDestination.Main(MainTab.HOME) },
+                    onBack = { currentDestination = NavDestination.Main(MainTab.HOME) }
+                )
+            }
             is NavDestination.GymExplorer -> {
                 val accountId = authState.authenticatedProfile?.accountId ?: authState.directoryAccountId ?: "public"
                 GymsExplorerScreen(
@@ -997,7 +1007,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                                     } else null,
                                     onNavigateTab = selectTab,
                                     onNavigateCheckInScanner = { currentDestination = NavDestination.MemberCheckInScanner },
-                                    onNavigateGymExplorer = { currentDestination = NavDestination.GymExplorer },
+                                    onNavigateGymExplorer = { currentDestination = NavDestination.BranchPicker },
                                     onNavigateClasses = { currentDestination = NavDestination.ClassReservations },
                                     onNavigateProgress = { currentDestination = NavDestination.TrainingProgress }
                                 )

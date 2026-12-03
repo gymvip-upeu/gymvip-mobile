@@ -51,6 +51,7 @@ fun appModules(
         single { PendingCheckoutRepository(get()) }
         single { OfflineCartRepository(get()) }
         single { EnterpriseTrainingRepository(get(), get(), get()) }
+        single { com.gymvip.mobile.features.gyms.BranchSelectionRepository(get(), get(), get(), get()) }
         single { com.gymvip.mobile.features.journal.JournalRepository(get()) }
     },
     module {

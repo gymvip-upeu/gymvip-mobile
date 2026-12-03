@@ -31,6 +31,7 @@ object AppContainer : KoinComponent {
 
     val pendingCheckoutRepository: com.gymvip.mobile.data.repository.PendingCheckoutRepository get() = get()
     val offlineCartRepository: com.gymvip.mobile.data.repository.OfflineCartRepository get() = get()
+    val branchSelectionRepository: com.gymvip.mobile.features.gyms.BranchSelectionRepository get() = get()
 
     val signupApi: com.gymvip.mobile.data.remote.api.MemberSignupApi get() = get()
     val staffApi: com.gymvip.mobile.features.staff.StaffApi get() = get()

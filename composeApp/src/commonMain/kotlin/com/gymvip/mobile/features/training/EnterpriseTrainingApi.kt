@@ -13,6 +13,8 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 class EnterpriseTrainingApi(
     private val client: HttpClient,
@@ -34,6 +36,13 @@ class EnterpriseTrainingApi(
             client.get("$baseUrl/api/v1/public/gyms") {
                 if (!query.isNullOrBlank()) parameter("q", query)
                 if (!district.isNullOrBlank()) parameter("district", district)
+            }
+        }
+
+    suspend fun listAccountBranches(accountId: String): Result<List<PublishedBranchDto>> =
+        execute {
+            client.get("$baseUrl/api/v1/enterprise/branches") {
+                attributes.put(GymVipHttpClient.expectedAccountId, accountId)
             }
         }
 
@@ -87,6 +96,16 @@ class EnterpriseTrainingApi(
             client.put("$baseUrl/api/v1/preferences") {
                 contentType(ContentType.Application.Json)
                 setBody(dto)
+            }
+        }
+
+    suspend fun updatePreferredBranch(branchId: String, accountId: String): Result<UserPreferencesDto> =
+        execute {
+            client.put("$baseUrl/api/v1/preferences") {
+                attributes.put(GymVipHttpClient.expectedAccountId, accountId)
+                contentType(ContentType.Application.Json)
+                // Preserve the user's guide and experience settings: the backend accepts a partial update.
+                setBody(buildJsonObject { put("preferredBranchId", branchId) })
             }
         }
 }

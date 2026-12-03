@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import com.gymvip.mobile.domain.model.*
 import com.gymvip.mobile.presentation.component.EmptyView
 import com.gymvip.mobile.presentation.theme.GoldPrimary
+import com.gymvip.mobile.features.receipts.PaymentReceiptDialog
 
 @Composable
 fun CartScreen(
@@ -510,35 +511,11 @@ fun CartScreen(
     }
 
     if (showReceiptDialog) {
-        AlertDialog(
-            onDismissRequest = { showReceiptDialog = false },
-            title = { Text("Constancia interna") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    when {
-                        receiptLoading -> { CircularProgressIndicator(); Text("Consultando constancia…") }
-                        receiptError != null -> Text(receiptError, color = MaterialTheme.colorScheme.error)
-                        receipt != null -> {
-                            Text("Pedido ${receipt.orderNumber}", fontWeight = FontWeight.Bold)
-                            Text(receipt.organizationName)
-                            Text(receipt.branchName)
-                            if (receipt.paymentEnvironment == "SANDBOX") Text("Operación de prueba", color = MaterialTheme.colorScheme.primary)
-                            Text("Total del pedido: ${receipt.total.amountInSoles}")
-                            Text("Importe verificado: ${receipt.verifiedAmount.amountInSoles}")
-                            Text("Fecha de verificación: ${receipt.verifiedAtUtc}")
-                            Text(when (receipt.paymentStatus) {
-                                "VERIFICADO" -> "Pago verificado"
-                                "DEVUELTO" -> "Pago devuelto"
-                                else -> "Consulta el estado actual con el gimnasio"
-                            })
-                            if (receipt.financialReviewRequired) Text("Requiere revisión del gimnasio. El retiro no está autorizado.", color = MaterialTheme.colorScheme.error)
-                            receipt.items.forEach { Text("${it.quantity} × ${it.productName} · ${it.lineTotal.amountInSoles}") }
-                            Text("Constancia interna. No es boleta ni factura electrónica. El ticket de retiro se consulta por separado.", style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { showReceiptDialog = false }) { Text("Cerrar") } }
+        PaymentReceiptDialog(
+            receipt = receipt,
+            loading = receiptLoading,
+            error = receiptError,
+            onDismiss = { showReceiptDialog = false }
         )
     }
 }

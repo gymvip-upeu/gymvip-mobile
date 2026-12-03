@@ -72,7 +72,7 @@ fun HomeScreen(
     wellness: com.gymvip.mobile.features.saas.SaasExperienceApi,
     isStaff: Boolean = false,
     userRoles: List<String> = emptyList(),
-    preferredBranchName: String = "VIP Center Fit — Sede Central",
+    preferredBranchName: String = "Elige tu sede preferida",
     canBrowseCatalog: Boolean = com.gymvip.mobile.domain.model.AccountCapabilities(userRoles).canBrowseCatalog,
     canViewStaffTraining: Boolean = false,
     onCommercialChanges: (() -> Unit)? = null,

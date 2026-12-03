@@ -112,7 +112,7 @@ class SupplementOrdersApiTest {
                 respond("""{"id":"command","kind":"CANCEL","status":"UNKNOWN","paymentEnvironment":"SANDBOX"}""", HttpStatusCode.OK, headers)
             } else {
                 assertTrue(request.url.encodedPath.endsWith("/payment-receipt"))
-                respond("""{"orderId":"order","orderNumber":"P-1","organizationName":"Gimnasio de prueba","branchName":"Sede de prueba","verifiedAtUtc":"2026-12-02T12:00:00Z","totalPen":10,"verifiedAmountPen":10,"paymentStatus":"DEVUELTO","financialReviewRequired":true,"paymentEnvironment":"SANDBOX","items":[]}""", HttpStatusCode.OK, headers)
+                respond("""{"orderId":"order","orderNumber":"P-1","organizationName":"Gimnasio de prueba","organizationTaxId":"RUC-TEST","branchName":"Sede de prueba","branchAddress":"Dirección de prueba","customerName":"Socio de prueba","customerDocumentMasked":"***123","verifiedAtUtc":"2026-12-02T12:00:00Z","paymentMethod":"MERCADOPAGO_SANDBOX","paymentReference":"REF-TEST","subtotalPen":12,"discountPen":2,"totalPen":10,"verifiedAmountPen":10,"paymentStatus":"DEVUELTO","financialReviewRequired":true,"pickupStatus":"ANULADO","disclaimer":"Constancia interna de prueba","paymentEnvironment":"SANDBOX","items":[{"productName":"Creatina","productBrand":"Marca","productPresentation":"300 g","quantity":2,"unitFinalPricePen":6,"lineTotalPen":12}]}""", HttpStatusCode.OK, headers)
             }
         }, tokenStore = session, enableLogging = false)
         try {
@@ -122,6 +122,17 @@ class SupplementOrdersApiTest {
             val receipt = api.paymentReceipt("order").getOrThrow()
             assertTrue(receipt.financialReviewRequired)
             assertEquals("DEVUELTO", receipt.paymentStatus)
+            assertEquals("RUC-TEST", receipt.organizationTaxId)
+            assertEquals("Dirección de prueba", receipt.branchAddress)
+            assertEquals("Socio de prueba", receipt.customerName)
+            assertEquals("***123", receipt.customerDocumentMasked)
+            assertEquals("MERCADOPAGO_SANDBOX", receipt.paymentMethod)
+            assertEquals("REF-TEST", receipt.paymentReference)
+            assertEquals(1200L, receipt.subtotal?.cents)
+            assertEquals(200L, receipt.discount?.cents)
+            assertEquals("ANULADO", receipt.pickupStatus)
+            assertEquals("Constancia interna de prueba", receipt.disclaimer)
+            assertEquals(2, receipt.items.single().quantity)
         } finally { client.close() }
     }
 }

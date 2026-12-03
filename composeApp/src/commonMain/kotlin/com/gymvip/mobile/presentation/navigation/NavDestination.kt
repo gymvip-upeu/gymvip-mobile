@@ -38,6 +38,7 @@ sealed class NavDestination {
     data object FirstPassword : NavDestination()
     data class Main(val selectedTab: MainTab = MainTab.HOME) : NavDestination()
     data object GymExplorer : NavDestination()
+    data object BranchPicker : NavDestination()
     data object ExerciseCatalog : NavDestination()
     data object ExerciseCredits : NavDestination()
     data object Journal : NavDestination()

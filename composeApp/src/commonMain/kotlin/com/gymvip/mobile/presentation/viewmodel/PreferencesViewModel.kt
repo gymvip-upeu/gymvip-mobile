@@ -21,7 +21,7 @@ data class PreferencesUiState(
     val highContrast: Boolean = false,
     val reduceMotion: Boolean = false,
     val showGuides: Boolean = true,
-    val preferredBranchName: String = "VIP Center Fit — Sede Central",
+    val preferredBranchName: String = "Elige tu sede preferida",
     val currentServer: String = GymVipHttpClient.baseUrl
 )
 
@@ -57,9 +57,7 @@ class PreferencesViewModel(
 
         scope.launch {
             configRepository.getPreferredBranchName().collect { name ->
-                if (!name.isNullOrBlank()) {
-                    _uiState.value = _uiState.value.copy(preferredBranchName = name)
-                }
+                _uiState.value = _uiState.value.copy(preferredBranchName = name?.takeIf(String::isNotBlank) ?: "Elige tu sede preferida")
             }
         }
     }

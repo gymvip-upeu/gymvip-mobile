@@ -164,6 +164,7 @@ kotlin {
             dependencies {
                 implementation("androidx.test:runner:1.6.2")
                 implementation("junit:junit:4.13.2")
+                implementation(libs.ktor.client.mock)
             }
         }
     }
@@ -184,8 +185,8 @@ android {
         targetSdk = 34
         buildConfigField("boolean", "FIREBASE_ENABLED", firebaseEnabled.toString())
         buildConfigField("String", "RECEPTION_WHATSAPP", "\"$receptionNumber\"")
-        versionCode = 20
-        versionName = "1.1.18"
+        versionCode = 21
+        versionName = "1.1.19"
         manifestPlaceholders["appLabel"] = "GYM VIP"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -78,7 +78,12 @@ private data class PickupTicketResponse(val pickupToken: String, val organizatio
 private data class PaymentReceiptResponse(val orderId: String, val orderNumber: String, val organizationName: String,
     val branchName: String, val verifiedAtUtc: String, val totalPen: Double, val verifiedAmountPen: Double,
     val paymentStatus: String, val financialReviewRequired: Boolean = false,
-    val paymentEnvironment: String = "NOT_CLASSIFIED", val items: List<OrderItemResponse> = emptyList())
+    val paymentEnvironment: String = "NOT_CLASSIFIED", val items: List<OrderItemResponse> = emptyList(),
+    val organizationTaxId: String? = null, val branchAddress: String? = null,
+    val customerName: String? = null, val customerDocumentMasked: String? = null,
+    val paymentMethod: String? = null, val paymentReference: String? = null,
+    val subtotalPen: Double? = null, val discountPen: Double? = null,
+    val pickupStatus: String? = null, val disclaimer: String? = null)
 
 class SupplementOrderApi private constructor(private val client: HttpClient, private val accountId: String?, private val accessToken: String?) {
     constructor(client: HttpClient) : this(client, null, null)
@@ -197,7 +202,10 @@ class SupplementOrderApi private constructor(private val client: HttpClient, pri
         response.body<PaymentReceiptResponse>().let { receipt -> OrderPaymentReceipt(receipt.orderId, receipt.orderNumber,
             receipt.organizationName, receipt.branchName, receipt.verifiedAtUtc, MoneyPen.fromDouble(receipt.totalPen),
             MoneyPen.fromDouble(receipt.verifiedAmountPen), receipt.paymentStatus, receipt.financialReviewRequired,
-            receipt.paymentEnvironment, receipt.items.map { it.toDomain() }) }
+            receipt.paymentEnvironment, receipt.items.map { it.toDomain() },
+            receipt.organizationTaxId, receipt.branchAddress, receipt.customerName, receipt.customerDocumentMasked,
+            receipt.paymentMethod, receipt.paymentReference, receipt.subtotalPen?.let(MoneyPen::fromDouble),
+            receipt.discountPen?.let(MoneyPen::fromDouble), receipt.pickupStatus, receipt.disclaimer) }
     }
 
     private fun CartResponse.toDomain() = ShoppingCart(items.map { item ->

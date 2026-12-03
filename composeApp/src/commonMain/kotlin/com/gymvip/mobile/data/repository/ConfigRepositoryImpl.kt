@@ -16,7 +16,7 @@ class ConfigRepositoryImpl(private val database: GymVipDatabase) : ConfigReposit
     private val _highContrast = MutableStateFlow(false)
     private val _reduceMotion = MutableStateFlow(false)
     private val _showGuides = MutableStateFlow(true)
-    private val _preferredBranchName = MutableStateFlow<String?>("VIP Center Fit — Sede Central")
+    private val _preferredBranchName = MutableStateFlow<String?>(null)
     private val _lastSavedEpochMs = MutableStateFlow<Long?>(null)
 
     private val deviceScope = "__device__"
@@ -55,7 +55,6 @@ class ConfigRepositoryImpl(private val database: GymVipDatabase) : ConfigReposit
         _reduceMotion.value = resolved?.let { read(it, "reduce_motion") } == "true"
         _showGuides.value = resolved?.let { read(it, "show_guides") }?.toBooleanStrictOrNull() ?: true
         _preferredBranchName.value = resolved?.let { read(it, "preferred_branch_name") }?.takeIf(String::isNotBlank)
-            ?: "VIP Center Fit — Sede Central"
         _lastSavedEpochMs.value = resolved?.let { read(it, "appearance_saved_at_ms") }?.toLongOrNull()
     }
 
@@ -144,6 +143,12 @@ class ConfigRepositoryImpl(private val database: GymVipDatabase) : ConfigReposit
             write(scope, "preferred_branch_name", branchName)
             _preferredBranchName.value = branchName
         }
+    }
+
+    override suspend fun setPreferredBranchForAccount(accountId: String, branchId: String, branchName: String) {
+        write(accountId, "preferred_branch_id", branchId)
+        write(accountId, "preferred_branch_name", branchName)
+        if (activeAccountId == accountId) _preferredBranchName.value = branchName
     }
 
     override suspend fun getBooleanPreference(key: String, defaultValue: Boolean): Boolean {
