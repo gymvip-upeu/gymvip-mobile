@@ -80,7 +80,7 @@ private fun CompanyAffiliationContent(api: SaasExperienceApi, onClose: () -> Uni
             CompanyField("Razón social *", fiscal.businessName, fiscal::editBusinessName, enabled = !busy)
             CompanyField("Nombre comercial", commercial, { commercial = it }, enabled = !busy)
             CompanyField("Ciudad *", city, { city = it }, enabled = !busy)
-            CompanyField("Distrito *", district, { district = it }, enabled = !busy)
+            CompanyUbigeoFields(district, { district = it }, enabled = !busy)
             CompanyField("Dirección", fiscal.address, fiscal::editAddress, enabled = !busy)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CompanyField("Sedes *", branches, { branches = it.filter(Char::isDigit).take(4) }, KeyboardType.Number, !busy, Modifier.weight(1f))
