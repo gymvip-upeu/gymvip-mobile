@@ -2,9 +2,12 @@ package com.gymvip.mobile.data.repository
 
 import com.gymvip.mobile.data.local.GymVipDatabase
 import com.gymvip.mobile.domain.repository.ConfigRepository
+import com.gymvip.mobile.domain.repository.PreferredBranch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class ConfigRepositoryImpl(private val database: GymVipDatabase) : ConfigRepository {
 
@@ -16,7 +19,8 @@ class ConfigRepositoryImpl(private val database: GymVipDatabase) : ConfigReposit
     private val _highContrast = MutableStateFlow(false)
     private val _reduceMotion = MutableStateFlow(false)
     private val _showGuides = MutableStateFlow(true)
-    private val _preferredBranchName = MutableStateFlow<String?>("VIP Center Fit — Sede Central")
+    private val preferredBranch = MutableStateFlow<PreferredBranch?>(null)
+    private val accountMutex = Mutex()
     private val _lastSavedEpochMs = MutableStateFlow<Long?>(null)
 
     private val deviceScope = "__device__"
@@ -43,9 +47,9 @@ class ConfigRepositoryImpl(private val database: GymVipDatabase) : ConfigReposit
         database.gymVipDatabaseQueries.upsertPreference(scope, key, value)
     }
 
-    override suspend fun setActiveAccount(accountId: String?) {
+    override suspend fun setActiveAccount(accountId: String?) = accountMutex.withLock {
         val resolved = accountId?.takeIf(String::isNotBlank)
-        if (activeAccountId == resolved) return
+        if (activeAccountId == resolved) return@withLock
         activeAccountId = resolved
         _themePreference.value = resolved?.let { read(it, "theme") }
             ?.takeIf { it in setOf("SYSTEM", "DARK", "LIGHT", "DARK_GOLD", "BLUE_DARK", "BLUE_LIGHT") } ?: "SYSTEM"
@@ -54,8 +58,11 @@ class ConfigRepositoryImpl(private val database: GymVipDatabase) : ConfigReposit
         _highContrast.value = resolved?.let { read(it, "high_contrast") } == "true"
         _reduceMotion.value = resolved?.let { read(it, "reduce_motion") } == "true"
         _showGuides.value = resolved?.let { read(it, "show_guides") }?.toBooleanStrictOrNull() ?: true
-        _preferredBranchName.value = resolved?.let { read(it, "preferred_branch_name") }?.takeIf(String::isNotBlank)
-            ?: "VIP Center Fit — Sede Central"
+        preferredBranch.value = resolved?.let { scope ->
+            val branchId = read(scope, "preferred_branch_id")?.takeIf(String::isNotBlank) ?: return@let null
+            val branchName = read(scope, "preferred_branch_name")?.takeIf(String::isNotBlank) ?: return@let null
+            PreferredBranch(scope, branchId, branchName)
+        }
         _lastSavedEpochMs.value = resolved?.let { read(it, "appearance_saved_at_ms") }?.toLongOrNull()
     }
 
@@ -135,15 +142,18 @@ class ConfigRepositoryImpl(private val database: GymVipDatabase) : ConfigReposit
             .forEach { write(scope, it.preferenceKey, "false") }
     }
 
-    override fun getPreferredBranchName(): Flow<String?> = _preferredBranchName.asStateFlow()
+    override fun getPreferredBranch(): Flow<PreferredBranch?> = preferredBranch.asStateFlow()
 
-    override suspend fun setPreferredBranch(branchId: String?, branchName: String?) {
-        val scope = activeAccountId ?: return
-        if (branchId != null) write(scope, "preferred_branch_id", branchId)
-        if (!branchName.isNullOrBlank()) {
+    override suspend fun setPreferredBranch(branchId: String, branchName: String, expectedAccountId: String?): Boolean = accountMutex.withLock {
+        val scope = activeAccountId ?: return@withLock false
+        if (expectedAccountId != null && scope != expectedAccountId) return@withLock false
+        if (branchId.isBlank() || branchName.isBlank()) return@withLock false
+        database.transaction {
+            write(scope, "preferred_branch_id", branchId)
             write(scope, "preferred_branch_name", branchName)
-            _preferredBranchName.value = branchName
         }
+        preferredBranch.value = PreferredBranch(scope, branchId, branchName)
+        true
     }
 
     override suspend fun getBooleanPreference(key: String, defaultValue: Boolean): Boolean {
@@ -165,14 +175,15 @@ class ConfigRepositoryImpl(private val database: GymVipDatabase) : ConfigReposit
         avatarStore[accountId] = seed
     }
 
-    override suspend fun resetAllPreferences() {
-        val scope = activeAccountId ?: return
+    override suspend fun resetAllPreferences() = accountMutex.withLock {
+        val scope = activeAccountId ?: return@withLock
         database.gymVipDatabaseQueries.deletePreferencesByAccount(scope)
         _themePreference.value = "SYSTEM"
         _fontScale.value = 0f
         _highContrast.value = false
         _reduceMotion.value = false
         _showGuides.value = true
+        preferredBranch.value = null
         markSavedTimestamp(scope)
     }
 }

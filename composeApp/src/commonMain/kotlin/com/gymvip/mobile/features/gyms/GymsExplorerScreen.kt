@@ -40,15 +40,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.gymvip.mobile.domain.error.AppError
 import com.gymvip.mobile.features.saas.CreateGymReviewRequest
 import com.gymvip.mobile.features.saas.GroupPromotionDto
 import com.gymvip.mobile.features.saas.GymReviewDto
 import com.gymvip.mobile.features.saas.PublicGymShowcaseDto
 import com.gymvip.mobile.features.saas.SaasExperienceApi
 import com.gymvip.mobile.features.training.EnterpriseTrainingRepository
-import com.gymvip.mobile.features.training.PublishedBranchDto
 import com.gymvip.mobile.presentation.component.GuideHint
 import com.gymvip.mobile.presentation.navigation.AppBackHandler
 import kotlinx.coroutines.launch
@@ -57,13 +60,13 @@ import kotlinx.coroutines.launch
 @Composable
 fun GymsExplorerScreen(
     accountId: String,
-    preferredBranchName: String,
+    preferredBranchId: String?,
     repository: EnterpriseTrainingRepository,
     saasApi: SaasExperienceApi,
+    canSavePreference: Boolean,
     canReview: Boolean = false,
     canPurchaseMembership: Boolean = false,
     onMembershipActivated: () -> Unit = {},
-    onBranchSelected: (PublishedBranchDto) -> Unit,
     onBack: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -86,6 +89,8 @@ fun GymsExplorerScreen(
     var loading by remember { mutableStateOf(true) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var noticeMsg by remember { mutableStateOf<String?>(null) }
+    var savingBranchId by remember { mutableStateOf<String?>(null) }
+    var preferenceFeedback by remember { mutableStateOf<BranchPreferenceFeedback?>(null) }
     var hasPendingMembership by remember(accountId) { mutableStateOf(false) }
 
     suspend fun loadGyms() {
@@ -150,8 +155,8 @@ fun GymsExplorerScreen(
             }
 
             GuideHint(
-                title = "Gimnasio favorito vs membresía",
-                description = "Marcar una sede preferida personaliza tu Inicio y horarios, pero tu permiso de ingreso depende exclusivamente de tu membresía vigente."
+                title = "Favoritos, sede preferida y membresía",
+                description = "El corazón guarda un gimnasio en tus favoritos. La sede preferida personaliza tu Inicio. Consulta con tu gimnasio los traslados de membresía y su cobertura."
             )
 
             OutlinedTextField(
@@ -346,7 +351,7 @@ fun GymsExplorerScreen(
                             }
 
                             gym.branches.forEach { branch ->
-                                val isPreferred = branch.name == preferredBranchName
+                                val isPreferred = branch.id == preferredBranchId
                                 Card(
                                     modifier = Modifier.fillMaxWidth(),
                                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -373,19 +378,36 @@ fun GymsExplorerScreen(
                                             onMembershipActivated = onMembershipActivated
                                         )
                                         if (isPreferred) {
-                                            OutlinedButton(onClick = {}, enabled = false) {
-                                                Text("Sede preferida actual")
-                                            }
-                                        } else {
-                                            Button(onClick = {
-                                                scope.launch {
-                                                    repository.selectPreferredBranch(branch)
-                                                    onBranchSelected(branch)
-                                                    noticeMsg = "Sede preferida actualizada: ${branch.name}"
+                                            Text("Sede preferida actual", style = MaterialTheme.typography.labelLarge)
+                                        } else if (canSavePreference) {
+                                            Button(
+                                                enabled = savingBranchId == null,
+                                                onClick = {
+                                                    if (savingBranchId == null) {
+                                                        savingBranchId = branch.id
+                                                        preferenceFeedback = null
+                                                        scope.launch {
+                                                            try {
+                                                                val result = repository.selectPreferredBranch(accountId, branch)
+                                                                preferenceFeedback = BranchPreferenceFeedback(branch.id, result.exceptionOrNull())
+                                                            } finally {
+                                                                savingBranchId = null
+                                                            }
+                                                        }
+                                                    }
                                                 }
-                                            }) {
-                                                Text("Elegir como sede preferida")
+                                            ) {
+                                                Text(if (savingBranchId == branch.id) "Guardando…" else "Elegir como sede preferida")
                                             }
+                                        }
+                                        preferenceFeedback?.takeIf { it.branchId == branch.id }?.let { feedback ->
+                                            val diagnostic = feedback.error
+                                            Text(
+                                                if (diagnostic == null) "Preferencia sincronizada." else preferredBranchFailure(diagnostic),
+                                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                                color = if (diagnostic == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
                                         }
                                     }
                                 }
@@ -396,4 +418,13 @@ fun GymsExplorerScreen(
             }
         }
     }
+}
+
+private data class BranchPreferenceFeedback(val branchId: String, val error: Throwable?)
+
+private fun preferredBranchFailure(error: Throwable): String = when (error) {
+    is AppError.Forbidden -> "Tu sesión no tiene permiso para guardar esta preferencia. Si el problema continúa, consulta con soporte."
+    is AppError.Unauthorized -> "Vuelve a iniciar sesión para guardar tu sede preferida."
+    is AppError.Network -> "Comprueba tu conexión y vuelve a intentar guardar la preferencia."
+    else -> "No pudimos sincronizar tu preferencia. Puedes reintentar desde esta sede."
 }

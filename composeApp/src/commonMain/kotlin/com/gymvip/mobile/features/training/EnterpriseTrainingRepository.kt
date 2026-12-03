@@ -1,6 +1,8 @@
 package com.gymvip.mobile.features.training
 
 import com.gymvip.mobile.data.local.GymVipDatabase
+import com.gymvip.mobile.data.remote.api.GymVipHttpClient
+import com.gymvip.mobile.domain.error.AppError
 import com.gymvip.mobile.domain.repository.ConfigRepository
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -77,12 +79,19 @@ class EnterpriseTrainingRepository(
         }
     }
 
-    suspend fun selectPreferredBranch(branch: PublishedBranchDto) {
-        configRepository.setPreferredBranch(branch.id, branch.name)
-        runCatching {
-            api.updatePreferences(UserPreferencesDto(preferredBranchId = branch.id))
+    suspend fun selectPreferredBranch(accountId: String, branch: PublishedBranchDto): Result<Unit> =
+        GymVipHttpClient.safeApiCall {
+            if (accountId.isBlank() || branch.id.isBlank() || branch.name.isBlank()) {
+                throw AppError.Validation("Selecciona una sede válida desde el directorio.")
+            }
+            val saved = api.updatePreferredBranch(accountId, branch.id).getOrThrow()
+            if (saved.preferredBranchId != branch.id) {
+                throw AppError.Server(502, "El servidor no confirmó la sede preferida.")
+            }
+            if (!configRepository.setPreferredBranch(branch.id, branch.name, expectedAccountId = accountId)) {
+                throw AppError.Unauthorized("La cuenta cambió. Vuelve a abrir el directorio.")
+            }
         }
-    }
 
     suspend fun toggleFavoriteGym(accountId: String, gymId: String): Set<String> {
         val current = getFavoriteGymIds(accountId).toMutableSet()
