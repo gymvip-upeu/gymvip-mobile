@@ -3,27 +3,42 @@
 Cliente Kotlin Multiplatform para socios y personal autorizado. Usa Compose Multiplatform, Ktor, SQLDelight y repositorios separados de la UI.
 
 - **Socio.** Cuenta, membresía, pagos, QR de asistencia, directorio y sede preferida. La preferencia se confirma por identificador y no cambia la cobertura de la membresía.
-- **Tienda.** Catálogo cacheado, carrito, checkout en línea, pedidos y ticket de retiro. La compra necesita validar precios, disponibilidad y pago en servidor. La app conserva referencias de checkout para reconciliación.
+- **Tienda.** Catálogo, carrito, pedidos y ticket de retiro. La compra valida precios, disponibilidad y pago en el servidor.
 - **Entrenamiento.** Clases, rutinas, ejercicios, favoritos, caché y cola para entrenamientos registrados sin conexión. Los permisos y las funciones online dependen del rol y la sede.
 - **Empresa y personal.** Solicitud B2B con consulta de RUC al completar el dato válido, catálogo de UBIGEO disponible sin conexión, seguimiento y revisión autorizada. El acceso de cada perfil usa los permisos del API.
-- **Identidad y avisos.** JWT, desafío MFA, protección de sesión en Android, bandeja de avisos y push según configuración y permiso del dispositivo.
+- **Identidad y avisos.** Sesión JWT, verificación del desafío MFA, protección de sesión en Android y bandeja de avisos. El push de Android usa Firebase Cloud Messaging (FCM) con configuración del equipo y permiso del dispositivo. Correo y WhatsApp los gestiona el backend con el servicio de comunicaciones.
 
 ## Organización
 
-`composeApp/src/commonMain/` contiene UI compartida, dominio, repositorios y contratos HTTP. `androidMain`, `desktopMain` e `iosMain` contienen adaptaciones por plataforma. `commonTest` y `jvmTest` cubren comportamiento compartido. Las dependencias están en `gradle/libs.versions.toml`.
+`composeApp/src/commonMain/` organiza la aplicación con capas de Clean Architecture y pantallas Compose con ViewModels (MVVM). `domain` define modelos, contratos de repositorio y casos de uso. `data` implementa repositorios, API Ktor y persistencia SQLDelight. `presentation` contiene navegación y UI compartida. `features` agrupa flujos verticales como afiliación, entrenamiento y directorio. Koin compone las dependencias en `di`.
+
+`androidMain`, `desktopMain` e `iosMain` contienen adaptaciones por plataforma. `commonTest` y `jvmTest` cubren el comportamiento compartido con pruebas Kotlin, MockEngine y, en JVM, SQLite. Las versiones de dependencias están en [el catálogo Gradle](gradle/libs.versions.toml).
+
+## Uso sin conexión
+
+| Función | Qué se puede hacer sin conexión |
+| --- | --- |
+| Catálogo y carrito | Consultar productos previamente cacheados en SQLite. El carrito y el checkout necesitan la API. El dispositivo conserva la identidad de una operación de checkout pendiente para reconciliarla cuando vuelva la conexión. |
+| Entrenamiento | Consultar rutinas y ejercicios previamente guardados y registrar una sesión localmente. La sesión se encola por cuenta para sincronizarla al reconectar. Reservar clases requiere conexión. |
+| Afiliación | Elegir ubicación desde el catálogo INEI incluido. Consultar RUC y enviar la solicitud requieren conexión. Si el servicio fiscal falla, una solicitud válida aún puede enviarse con los datos declarados. |
+| Asistencia | Registrar asistencia requiere verificar en el servidor el QR de recepción y la cobertura de la membresía. |
 
 ## Compilar y probar
 
-Requiere JDK compatible con el proyecto, Gradle Wrapper y Android SDK 34. Android admite API mínima 24 según `composeApp/build.gradle.kts`.
+Requiere JDK 21, Gradle Wrapper 8.11.1 y Android SDK 34. Android admite API mínima 24.
 
 ```powershell
-.\gradlew.bat :composeApp:desktopTest :composeApp:testDebugUnitTest
+.\gradlew.bat :composeApp:testDebugUnitTest :composeApp:testReleaseUnitTest :composeApp:desktopTest
 .\gradlew.bat :composeApp:assembleDebug
 ```
 
-Configura el API oficial en la configuración del cliente según el entorno. Las claves de firma se mantienen en almacenamiento privado. Para una release confirma el código de versión, la URL compilada, `apksigner`, tamaño, certificado y SHA-256. Consulta [las releases](https://github.com/gymvip-upeu/gymvip-mobile/releases). La APK publicada **1.1.17, build 19** corresponde a un corte anterior a estos cambios.
+Debug admite configurar la API con `gymvip.backendUrl`. Release fija la API HTTPS compilada mediante `gymvip.releaseBackendUrl`. `assembleRelease` requiere la configuración Firebase y el almacén de firma privado del equipo. Para distribuir una release verifica el código de versión, la URL compilada, la firma con `apksigner`, el tamaño, el certificado y el SHA-256. La APK **1.1.17, build 19** corresponde al corte anterior a los cambios de afiliación y sede de esta rama. [Releases publicadas](https://github.com/gymvip-upeu/gymvip-mobile/releases)
 
-Android y escritorio tienen suites de host. La existencia del target iOS requiere completar macOS/Xcode, permisos, almacenamiento de sesión, cámara, APNs, firma y prueba en un dispositivo antes de distribuir. Los medios externos de ejercicios requieren licencia verificable.
+Android y escritorio tienen suites de host. iOS tiene código compartido y targets Kotlin, pero la compilación y distribución iOS siguen pendientes de validación en macOS/Xcode. La cámara nativa, el registro push y el almacenamiento de sesión requieren trabajo y pruebas en dispositivo. Los medios externos de ejercicios requieren licencia verificable.
+
+## Integración continua
+
+El workflow corre en Ubuntu con Temurin 21. El job ejecuta `testDebugUnitTest`, `testReleaseUnitTest`, `desktopTest` y `assembleDebug` como pasos independientes. Usa un trabajador por paso, 3 GiB para el daemon Kotlin y un límite total de 20 minutos. Las pruebas Android son unitarias en host. El paso de compilación genera un paquete debug para verificación del job. [.github/workflows/ci.yml](.github/workflows/ci.yml)
 
 ## Ecosistema y ramas
 
