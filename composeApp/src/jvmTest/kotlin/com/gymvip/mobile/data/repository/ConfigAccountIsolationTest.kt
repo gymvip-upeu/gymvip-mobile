@@ -16,7 +16,8 @@ class ConfigAccountIsolationTest {
         val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
         GymVipDatabase.Schema.create(driver)
         try {
-            val repo = ConfigRepositoryImpl(GymVipDatabase(driver))
+            val database = GymVipDatabase(driver)
+            val repo = ConfigRepositoryImpl(database)
             val member = MemberProfile("member-a", "member@example.test", "Socio", "Prueba", "DNI", "", null,
                 AccountStatus.ACTIVO, "2026-11-29T00:00:00Z", listOf("CLIENTE"))
             val memberState = AuthUiState(isAuthenticated = true, authenticatedProfile = member)
@@ -27,6 +28,9 @@ class ConfigAccountIsolationTest {
             repo.setActiveAccount(directoryState.preferenceAccountId)
             repo.setPreferredBranch("branch-directory", "Sede prospecto")
             assertEquals("Sede prospecto", repo.getPreferredBranchName().first())
+            val reopened = ConfigRepositoryImpl(database)
+            reopened.setActiveAccount(directoryState.preferenceAccountId)
+            assertEquals("branch-directory", reopened.getPreferredBranch().first()?.id)
 
             repo.setActiveAccount(memberState.preferenceAccountId)
             assertEquals("Sede socio", repo.getPreferredBranchName().first())
@@ -36,9 +40,12 @@ class ConfigAccountIsolationTest {
             val loggedOut = AuthUiState(directoryAccountId = "stale-prospect", authenticatedProfile = member)
             assertEquals(null, loggedOut.preferenceAccountId)
             repo.setActiveAccount(loggedOut.preferenceAccountId)
+            assertEquals(null, repo.getPreferredBranch().first())
             repo.setPreferredBranch("guest-branch", "No debe guardarse")
             repo.setActiveAccount(directoryState.preferenceAccountId)
             assertEquals("Sede prospecto", repo.getPreferredBranchName().first())
+            repo.resetAllPreferences()
+            assertEquals(null, repo.getPreferredBranch().first())
             assertEquals(null, AuthUiState(directoryOnly = true, directoryAccountId = " ").preferenceAccountId)
         } finally { driver.close() }
     }

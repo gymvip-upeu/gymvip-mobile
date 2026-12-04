@@ -6,6 +6,8 @@ import com.gymvip.mobile.data.local.GymVipDatabase
 import com.gymvip.mobile.data.local.SecureTokenStore
 import com.gymvip.mobile.data.mapper.toDomain
 import com.gymvip.mobile.data.remote.api.CatalogApi
+import com.gymvip.mobile.data.remote.api.CatalogAccessRejected
+import com.gymvip.mobile.data.remote.api.CatalogReadSession
 import com.gymvip.mobile.data.remote.dto.AdminSupplementDto
 import com.gymvip.mobile.domain.model.Product
 import com.gymvip.mobile.domain.repository.CatalogRepository
@@ -49,17 +51,30 @@ class CatalogRepositoryImpl(
     }
 
     override suspend fun refreshCatalog(): Result<List<Product>> {
-        val account = tokenStore?.getAccountId()
         val key = snapshotKey()
         return GymVipHttpClient.safeApiCall {
-            if (tokenStore != null && account == null) throw AppError.Unauthorized("Inicia sesión para actualizar el catálogo.")
-            val list = catalogApi.getCatalogProducts().getOrThrow()
-            if (key != snapshotKey() || tokenStore != null && tokenStore.getAccountId() != account)
+            val session = tokenStore?.let { store ->
+                val accountId = store.getAccountId()
+                val accessToken = store.getAccessToken()
+                if (accountId.isNullOrBlank() || accessToken.isNullOrBlank() || store.getAccountId() != accountId) {
+                    throw AppError.Unauthorized("Inicia sesión para actualizar el catálogo.")
+                }
+                CatalogReadSession(accountId, accessToken)
+            }
+            val result = if (session == null) catalogApi.getCatalogProducts() else catalogApi.getCatalogProducts(session)
+            if (key != snapshotKey() || !isCurrentSession(session)) {
                 throw AppError.Unauthorized("La cuenta cambió. Vuelve a abrir el catálogo.")
+            }
+            val failure = result.exceptionOrNull()
+            if (session != null && failure is CatalogAccessRejected) {
+                database.gymVipDatabaseQueries.deletePreference(session.accountId, key)
+                throw failure.error
+            }
+            val list = result.getOrThrow()
             val now = Clock.System.now().toString()
             val domainList = list.map { it.toDomain() }
             database.gymVipDatabaseQueries.transaction {
-                if (account != null) database.gymVipDatabaseQueries.upsertPreference(account, key, json.encodeToString(list))
+                if (session != null) database.gymVipDatabaseQueries.upsertPreference(session.accountId, key, json.encodeToString(list))
                 database.gymVipDatabaseQueries.clearProducts()
                 domainList.forEach { item ->
                     database.gymVipDatabaseQueries.insertOrReplaceProduct(
@@ -77,6 +92,13 @@ class CatalogRepositoryImpl(
             }
             domainList
         }
+    }
+
+    private suspend fun isCurrentSession(session: CatalogReadSession?): Boolean {
+        if (session == null) return true
+        val store = tokenStore ?: return false
+        return store.getAccountId() == session.accountId && store.getAccessToken() == session.accessToken &&
+            store.getAccountId() == session.accountId
     }
 
     override suspend fun getThumbnail(path: String): ByteArray = catalogApi.getThumbnail(path)

@@ -13,6 +13,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -105,6 +106,8 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
             )
         }
         val authState by authViewModel.uiState.collectAsState()
+        val preferredBranch = preferencesState.preferredBranch?.takeIf { it.accountId == authState.preferenceAccountId }
+        val preferredBranchName = preferredBranch?.name ?: "Sin sede preferida"
         LaunchedEffect(authState.isAuthenticated) {
             while (authState.isAuthenticated) {
                 AppContainer.authRepository.validateActiveSession()
@@ -580,23 +583,23 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
             }
 
             is NavDestination.GymExplorer -> {
-                val accountId = authState.authenticatedProfile?.accountId ?: authState.directoryAccountId ?: "public"
-                GymsExplorerScreen(
-                    accountId = accountId,
-                    preferredBranchName = preferencesState.preferredBranchName,
-                    repository = AppContainer.enterpriseTrainingRepository,
-                    saasApi = AppContainer.saasExperienceApi,
-                    canReview = authState.authenticatedProfile?.roles?.contains("CLIENTE") == true,
-                    canPurchaseMembership = authState.directoryOnly && authState.directoryAccountId != null,
-                    onMembershipActivated = { authViewModel.checkSession() },
-                    onBranchSelected = {
-                        currentDestination = if (authState.isAuthenticated) NavDestination.Main(currentTab) else NavDestination.Login
-                    },
-                    onBack = {
-                        if (authState.directoryOnly) authViewModel.logout()
-                        currentDestination = if (authState.isAuthenticated) NavDestination.Main(currentTab) else NavDestination.Login
-                    }
-                )
+                val preferenceAccount = authState.preferenceAccountId
+                key(preferenceAccount) {
+                    GymsExplorerScreen(
+                        accountId = preferenceAccount ?: "public",
+                        preferredBranchId = preferredBranch?.id,
+                        repository = AppContainer.enterpriseTrainingRepository,
+                        saasApi = AppContainer.saasExperienceApi,
+                        canSavePreference = preferenceAccount != null,
+                        canReview = authState.authenticatedProfile?.roles?.contains("CLIENTE") == true,
+                        canPurchaseMembership = authState.directoryOnly && authState.directoryAccountId != null,
+                        onMembershipActivated = { authViewModel.checkSession() },
+                        onBack = {
+                            if (authState.directoryOnly) authViewModel.logout()
+                            currentDestination = if (authState.isAuthenticated) NavDestination.Main(currentTab) else NavDestination.Login
+                        }
+                    )
+                }
             }
 
             is NavDestination.WellnessPlanner -> {
@@ -693,6 +696,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                 if (authState.isAuthenticated && profile != null && "SUPER_ADMIN" in profile.roles) {
                     com.gymvip.mobile.features.saas.CompanyRequestsScreen(
                         api = AppContainer.saasExperienceApi, accountId = profile.accountId,
+                        tokenStore = AppContainer.secureTokenStore,
                         initialRequestId = requestedAffiliationId,
                         onBack = { requestedAffiliationId = null; currentDestination = NavDestination.Main(MainTab.HOME) }
                     )
@@ -866,7 +870,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                             memberName = homeViewModel.uiState.collectAsState().value.profile?.firstName
                                 ?: authState.authenticatedProfile?.email.orEmpty(),
                             memberEmail = authState.authenticatedProfile?.email.orEmpty(),
-                            preferredBranchName = preferencesState.preferredBranchName,
+                            preferredBranchName = preferredBranchName,
                             isClient = isClient,
                             isStaff = isStaff,
                             canBrowseCatalog = capabilities.canBrowseCatalog,
@@ -959,7 +963,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                                     wellness = AppContainer.saasExperienceApi,
                                     isStaff = isStaff,
                                     userRoles = userRoles,
-                                    preferredBranchName = preferencesState.preferredBranchName,
+                                    preferredBranchName = preferredBranchName,
                                     canBrowseCatalog = capabilities.canBrowseCatalog,
                                     canViewStaffTraining = capabilities.canViewClasses || capabilities.canViewExerciseLibrary,
                                     onCommercialChanges = if (capabilities.canReviewCommercialChanges) {

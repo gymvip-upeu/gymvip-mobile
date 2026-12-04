@@ -108,6 +108,9 @@ INSERT OR REPLACE INTO local_preference(accountId, preferenceKey, preferenceValu
 deletePreferencesByAccount:
 DELETE FROM local_preference WHERE accountId = ?;
 
+deletePreference:
+DELETE FROM local_preference WHERE accountId = ? AND preferenceKey = ?;
+
 -- Queries para member_profile
 selectProfileByAccountId:
 SELECT * FROM member_profile WHERE accountId = ? LIMIT 1;

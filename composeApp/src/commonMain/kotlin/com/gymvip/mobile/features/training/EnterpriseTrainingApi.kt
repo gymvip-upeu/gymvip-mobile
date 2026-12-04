@@ -12,6 +12,7 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
 class EnterpriseTrainingApi(
@@ -89,4 +90,16 @@ class EnterpriseTrainingApi(
                 setBody(dto)
             }
         }
+
+    suspend fun updatePreferredBranch(accountId: String, branchId: String): Result<UserPreferencesDto> =
+        execute {
+            client.put("$baseUrl/api/v1/preferences") {
+                attributes.put(GymVipHttpClient.expectedAccountId, accountId)
+                contentType(ContentType.Application.Json)
+                setBody(UpdatePreferredBranchRequest(branchId))
+            }
+        }
 }
+
+@Serializable
+private data class UpdatePreferredBranchRequest(val preferredBranchId: String)
