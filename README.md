@@ -38,7 +38,7 @@ Requiere JDK 21, Gradle Wrapper 8.11.1 y Android SDK 34. Android admite API mín
 .\gradlew.bat :composeApp:assembleDebug
 ```
 
-Debug admite configurar la API con `gymvip.backendUrl`. Release fija la API HTTPS compilada mediante `gymvip.releaseBackendUrl`. `assembleRelease` requiere la configuración Firebase y el almacén de firma privado del equipo. Para distribuir una release verifica el código de versión, la URL compilada, la firma con `apksigner`, el tamaño, el certificado y el SHA-256. La APK **1.1.17, build 19** corresponde al corte anterior a los cambios de afiliación y sede de esta rama. [Releases publicadas](https://github.com/gymvip-upeu/gymvip-mobile/releases)
+Debug admite configurar la API con `gymvip.backendUrl`. Release fija la API HTTPS compilada mediante `gymvip.releaseBackendUrl`. `assembleRelease` requiere la configuración Firebase y el almacén de firma privado del equipo. Para distribuir una release verifica el código de versión, la URL compilada, la firma con `apksigner`, el tamaño, el certificado y el SHA-256. La APK publicada **1.1.17, build 19** pertenece al corte anterior. La rama prepara **1.1.18, build 20** con los cambios de afiliación/sede, caché y aislamiento offline; su publicación se acredita con el release y CI del corte, no solo con el número de versión. [Releases publicadas](https://github.com/gymvip-upeu/gymvip-mobile/releases)
 
 Android y escritorio tienen suites de host. iOS tiene código compartido y targets Kotlin, pero la compilación y distribución iOS siguen pendientes de validación en macOS/Xcode. La cámara nativa, el registro push y el almacenamiento de sesión requieren trabajo y pruebas en dispositivo. Los medios externos de ejercicios requieren licencia verificable.
 
@@ -61,3 +61,9 @@ El corte de portabilidad conecta explícitamente iosMain a ambos targets y conse
 | Web pública | [gymvip-publico](https://github.com/gymvip-upeu/gymvip-Landing-Page/tree/develop) |
 
 Este README corresponde a `Desarrollo-de-gym-multiempresa`. Los cambios se revisan por PR hacia `develop`. Para una entrega, consulta CI del mismo SHA y evidencia del entorno. En el espacio de trabajo integrado, `../documentos/` contiene las reglas, API, arquitectura, pruebas e historial.
+
+## Entrega de fase 0
+
+Versión Android 1.1.18, build 20. La compilación release local aprobó y fija el origen Azure del piloto; Firebase está habilitado. La firma se comprueba con apksigner (v2/v3), y la publicación debe registrar tamaño, SHA-256, certificado y origen del artefacto. No contiene medios de ejercicios de terceros sin licencia ni activa cobros reales.
+
+El código base f666af8 aprobó 242 pruebas locales de escritorio y CI Android/escritorio 47818686592; el framework iOS aprobó 47818686846. Este último es un framework de simulador, no una aplicación iOS firmada: siguen pendientes proyecto Xcode, Keychain, cámara/APNs y dispositivo. El PR #16 conserva la revisión y el CI del corte de entrega por separado. El build Android no acredita entrega push ni pruebas físicas de reconexión.
