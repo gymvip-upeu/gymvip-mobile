@@ -19,11 +19,15 @@ Cliente Kotlin Multiplatform para socios y personal autorizado. Usa Compose Mult
 | Función | Qué se puede hacer sin conexión |
 | --- | --- |
 | Catálogo y carrito | Consultar productos previamente cacheados en SQLite. El carrito y el checkout necesitan la API. El dispositivo conserva la identidad de una operación de checkout pendiente para reconciliarla cuando vuelva la conexión. |
-| Entrenamiento | Consultar rutinas y ejercicios previamente guardados para la cuenta y API actuales y registrar una sesión localmente. La sesión se encola por cuenta para sincronizarla al reconectar. Reservar clases requiere conexión. |
+| Entrenamiento | Consultar rutinas y ejercicios previamente guardados para la cuenta y API actuales y registrar una sesión localmente. La sesión se encola por cuenta y origen de API para sincronizarla al reconectar con esa misma cuenta y API. Reservar clases requiere conexión. |
 | Afiliación | Elegir ubicación desde el catálogo INEI incluido. Consultar RUC y enviar la solicitud requieren conexión. Si el servicio fiscal falla, una solicitud válida aún puede enviarse con los datos declarados. |
 | Asistencia | Registrar asistencia requiere verificar en el servidor el QR de recepción y la cobertura de la membresía. |
 
 La caché de rutinas y ejercicios se conserva ante fallos de red o del servidor. Un rechazo de acceso HTTP 401/403 invalida únicamente la copia afectada de la cuenta y API actuales; una respuesta tardía de una sesión reemplazada no modifica la caché vigente. El diario usa la misma copia de rutinas. Los favoritos de ejercicios, pesos y registros locales se conservan por cuenta. Las copias antiguas sin origen identificado requieren una consulta online antes de volver a usarse sin conexión.
+
+La cola de sesiones usa SQLite y conserva `clientSyncId` en cada reintento. Captura cuenta, token y origen antes de enviar; una respuesta posterior a su reemplazo no confirma ni elimina la sesión local. El siguiente intento con la cuenta y API correctas reutiliza el mismo identificador para que el servidor reconcilie un envío que pudo aceptar antes de perder la respuesta. Los fallos conservan la cola y una confirmación elimina únicamente su propia entrada, sin reemplazar sesiones añadidas durante el envío. El progreso remoto aplica las mismas comprobaciones de sesión.
+
+Las colas anteriores a este aislamiento (`pending_workout_sync_json`) permanecen intactas y cuentan como pendientes, pero no se envían automáticamente: carecen de un origen verificable. La pantalla de progreso distingue estos registros de la cola sincronizable y reserva «Sincronizar ahora» para las entradas con origen conocido. Para recuperarlas, conserva los datos de la aplicación en el dispositivo y solicita asistencia. Con autorización del titular, soporte debe confirmar la API original mediante evidencia de la instalación, contrastar cada `clientSyncId` con el historial de esa cuenta en esa API y reconciliar únicamente las entradas comprobadas. Esta versión no ofrece migración ni exportación automática. No borrar almacenamiento ni reinstalar antes de recuperar esos registros; los favoritos, pesos y el historial local anteriores siguen conservados.
 
 ## Compilar y probar
 
@@ -41,6 +45,8 @@ Android y escritorio tienen suites de host. iOS tiene código compartido y targe
 ## Integración continua
 
 El workflow corre en Ubuntu con Temurin 21. El job ejecuta `testDebugUnitTest`, `testReleaseUnitTest`, `desktopTest` y `assembleDebug` como pasos independientes. Usa un trabajador por paso, 3 GiB para el daemon Kotlin y un límite total de 20 minutos. Las pruebas Android son unitarias en host. El paso de compilación genera un paquete debug para verificación del job. [.github/workflows/ci.yml](.github/workflows/ci.yml)
+
+El [workflow iOS](.github/workflows/ios-compile.yml) compila el framework Kotlin para simulador ARM64 en un runner macOS estándar, solo mientras el repositorio sea público. No sube artefactos ni utiliza cachés persistentes. Este control no firma una aplicación ni acredita funcionamiento en un iPhone. La carpeta Swift contiene el punto de entrada, pero aún carece de proyecto Xcode, y siguen pendientes Keychain, cámara y APNs. El resultado debe comprobarse en CI del mismo commit antes de dar por válida la compilación.
 
 ## Ecosistema y ramas
 
