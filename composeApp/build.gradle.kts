@@ -79,6 +79,9 @@ kotlin {
         }
     }
 
+    // Keep the iOS actual source sets connected when adding the JVM-only test bridge below.
+    applyDefaultHierarchyTemplate()
+
     sourceSets {
         commonMain.dependencies {
             implementation(compose.runtime)

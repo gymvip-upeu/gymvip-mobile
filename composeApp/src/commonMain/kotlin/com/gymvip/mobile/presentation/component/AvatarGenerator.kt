@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 
 data class AvatarOption(
     val id: String,
@@ -96,8 +97,8 @@ fun UserAvatar(
 
 private fun resolveAvatarFromSeed(seed: String): AvatarOption {
     if (seed.isBlank()) return LocalAvatars[0]
-    val hash = Math.abs(seed.hashCode())
-    val index = hash % LocalAvatars.size
+    val hash = abs(seed.hashCode().toLong())
+    val index = (hash % LocalAvatars.size).toInt()
     return LocalAvatars[index]
 }
 

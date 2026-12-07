@@ -8,7 +8,7 @@ import com.gymvip.mobile.domain.usecase.*
 import io.ktor.client.engine.HttpClientEngine
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.get
-import org.koin.core.context.GlobalContext
+import org.koin.mp.KoinPlatformTools
 
 object AppContainer : KoinComponent {
 
@@ -105,7 +105,7 @@ object AppContainer : KoinComponent {
     ) {
         if (initialized) return
 
-        if (GlobalContext.getOrNull() == null) {
+        if (KoinPlatformTools.defaultContext().getOrNull() == null) {
             initKoin(driverFactory, tokenStore, clientEngine = clientEngine)
         }
 

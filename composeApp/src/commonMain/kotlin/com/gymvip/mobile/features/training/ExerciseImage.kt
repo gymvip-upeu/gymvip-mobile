@@ -51,10 +51,11 @@ internal fun PublishedImage(description: String, imageUrl: String?) {
     val url = imageUrl?.let(::resolvePublishedMediaUrl) ?: return
     val bitmap by produceState<ImageBitmap?>(null, url) {
         value = try {
-            HttpClient(getPlatformHttpEngine()) {
+            val client = HttpClient(getPlatformHttpEngine()) {
                 followRedirects = false
                 install(HttpTimeout) { requestTimeoutMillis = 8_000 }
-            }.use { client ->
+            }
+            try {
                 client.prepareGet(url).execute { response ->
                     if (!response.status.isSuccess() || response.contentType()?.contentType != ContentType.Image.Any.contentType) {
                         return@execute null
@@ -62,6 +63,8 @@ internal fun PublishedImage(description: String, imageUrl: String?) {
                     val bytes = response.bodyAsChannel().readRemaining(MAX_IMAGE_BYTES + 1).readByteArray()
                     if (bytes.size <= MAX_IMAGE_BYTES) decodeCatalogThumbnail(bytes) else null
                 }
+            } finally {
+                client.close()
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
