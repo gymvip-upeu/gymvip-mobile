@@ -19,9 +19,11 @@ Cliente Kotlin Multiplatform para socios y personal autorizado. Usa Compose Mult
 | Función | Qué se puede hacer sin conexión |
 | --- | --- |
 | Catálogo y carrito | Consultar productos previamente cacheados en SQLite. El carrito y el checkout necesitan la API. El dispositivo conserva la identidad de una operación de checkout pendiente para reconciliarla cuando vuelva la conexión. |
-| Entrenamiento | Consultar rutinas y ejercicios previamente guardados y registrar una sesión localmente. La sesión se encola por cuenta para sincronizarla al reconectar. Reservar clases requiere conexión. |
+| Entrenamiento | Consultar rutinas y ejercicios previamente guardados para la cuenta y API actuales y registrar una sesión localmente. La sesión se encola por cuenta para sincronizarla al reconectar. Reservar clases requiere conexión. |
 | Afiliación | Elegir ubicación desde el catálogo INEI incluido. Consultar RUC y enviar la solicitud requieren conexión. Si el servicio fiscal falla, una solicitud válida aún puede enviarse con los datos declarados. |
 | Asistencia | Registrar asistencia requiere verificar en el servidor el QR de recepción y la cobertura de la membresía. |
+
+La caché de rutinas y ejercicios se conserva ante fallos de red o del servidor. Un rechazo de acceso HTTP 401/403 invalida únicamente la copia afectada de la cuenta y API actuales; una respuesta tardía de una sesión reemplazada no modifica la caché vigente. El diario usa la misma copia de rutinas. Los favoritos de ejercicios, pesos y registros locales se conservan por cuenta. Las copias antiguas sin origen identificado requieren una consulta online antes de volver a usarse sin conexión.
 
 ## Compilar y probar
 
