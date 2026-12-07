@@ -59,6 +59,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.gymvip.mobile.data.remote.dto.AdminSupplementDto
 import com.gymvip.mobile.domain.repository.CatalogRepository
+import com.gymvip.mobile.domain.model.MoneyPen
 import com.gymvip.mobile.presentation.components.BarcodeScanFormat
 import com.gymvip.mobile.presentation.components.CameraBarcodeScanner
 import com.gymvip.mobile.presentation.permission.rememberNativePermissionRequester
@@ -468,7 +469,7 @@ fun AdminProductScannerScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Precio: S/. ${"%.2f".format(product.displayPrice)}",
+                            text = "Precio: S/. ${MoneyPen.fromDouble(product.displayPrice).amountInSoles.removePrefix("S/ ")}",
                             style = MaterialTheme.typography.titleSmall,
                             color = accentForeground,
                             fontWeight = FontWeight.Bold
