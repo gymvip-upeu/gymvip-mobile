@@ -16,8 +16,41 @@ class AttendanceAndQrTest {
         val streak = AttendanceStreakCalculator.calculateStreak(dates)
 
         assertEquals(4, streak.monthlyTotalDays)
-        assertTrue(streak.currentStreakDays >= 1)
+        assertEquals(1, streak.currentStreakDays)
+        assertEquals(3, streak.maxStreakDays)
         assertEquals(StreakBadge.BRONCE, streak.badgeLevel)
+    }
+
+    @Test
+    fun attendanceIsSortedAndDuplicatesDoNotExtendAStreak() {
+        val streak = AttendanceStreakCalculator.calculateStreak(listOf(
+            "2026-11-08", "2026-11-02", "2026-11-07", "2026-11-01", "2026-11-03", "2026-11-02"
+        ))
+        assertEquals(listOf("2026-11-01", "2026-11-02", "2026-11-03", "2026-11-07", "2026-11-08"), streak.attendedDates.toList())
+        assertEquals(5, streak.monthlyTotalDays)
+        assertEquals(2, streak.currentStreakDays)
+        assertEquals(3, streak.maxStreakDays)
+    }
+
+    @Test
+    fun consecutiveCalendarDaysCrossLeapMonthAndYearBoundaries() {
+        for (dates in listOf(
+            listOf("2028-02-28", "2028-02-29", "2028-03-01"),
+            listOf("2026-12-30", "2026-12-31", "2027-01-01")
+        )) {
+            val streak = AttendanceStreakCalculator.calculateStreak(dates)
+            assertEquals(3, streak.currentStreakDays)
+            assertEquals(3, streak.maxStreakDays)
+        }
+    }
+
+    @Test
+    fun noAttendanceHasNoStreakOrAchievement() {
+        val streak = AttendanceStreakCalculator.calculateStreak(emptyList())
+        assertEquals(0, streak.monthlyTotalDays)
+        assertEquals(0, streak.currentStreakDays)
+        assertEquals(0, streak.maxStreakDays)
+        assertEquals(StreakBadge.INICIANDO, streak.badgeLevel)
     }
 
     @Test
