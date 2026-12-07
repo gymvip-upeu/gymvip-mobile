@@ -48,6 +48,8 @@ El workflow corre en Ubuntu con Temurin 21. El job ejecuta `testDebugUnitTest`, 
 
 El [workflow iOS](.github/workflows/ios-compile.yml) compila el framework Kotlin para simulador ARM64 en un runner macOS estándar, solo mientras el repositorio sea público. No sube artefactos ni utiliza cachés persistentes. Este control no firma una aplicación ni acredita funcionamiento en un iPhone. La carpeta Swift contiene el punto de entrada, pero aún carece de proyecto Xcode, y siguen pendientes Keychain, cámara y APNs. El resultado debe comprobarse en CI del mismo commit antes de dar por válida la compilación.
 
+El corte de portabilidad conecta explícitamente iosMain a ambos targets y conserva jvmTest solo en compilaciones de host Android/escritorio. El verificador Gradle comprueba esa configuración real. Los accesos Koin, matemáticas y cierre de cliente HTTP usan APIs multiplataforma. La racha de asistencia distingue días consecutivos, duplicados y saltos de calendario; el precio del escáner usa el formateador monetario compartido. La suite local de este corte aprobó 242 pruebas de escritorio. La compilación del framework iOS se acredita por su propio CI; no por estas pruebas JVM.
+
 ## Ecosistema y ramas
 
 | Componente | Repositorio |
