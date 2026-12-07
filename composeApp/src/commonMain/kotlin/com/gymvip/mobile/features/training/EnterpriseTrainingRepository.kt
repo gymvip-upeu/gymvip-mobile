@@ -1,6 +1,7 @@
 package com.gymvip.mobile.features.training
 
 import com.gymvip.mobile.data.local.GymVipDatabase
+import com.gymvip.mobile.data.local.SecureTokenStore
 import com.gymvip.mobile.data.remote.api.GymVipHttpClient
 import com.gymvip.mobile.domain.error.AppError
 import com.gymvip.mobile.domain.repository.ConfigRepository
@@ -14,7 +15,8 @@ import kotlinx.serialization.json.Json
 class EnterpriseTrainingRepository(
     private val api: EnterpriseTrainingApi,
     private val database: GymVipDatabase,
-    private val configRepository: ConfigRepository
+    private val configRepository: ConfigRepository,
+    private val tokenStore: SecureTokenStore? = null
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -105,29 +107,56 @@ class EnterpriseTrainingRepository(
         return runCatching { json.decodeFromString<List<String>>(raw).toSet() }.getOrDefault(emptySet())
     }
 
-    suspend fun fetchExercises(scopeId: String, muscleGroup: String? = null): Result<List<ExerciseDto>> {
-        val remote = api.listExercises(muscleGroup)
-        return remote.onSuccess { list ->
-            runCatching { writePref(scopeId, "cache_exercises_json", json.encodeToString(list)) }
-        }.recoverCatching { err ->
-            val cached = readPref(scopeId, "cache_exercises_json")
-            if (!cached.isNullOrBlank()) {
-                val all = json.decodeFromString<List<ExerciseDto>>(cached)
-                if (muscleGroup.isNullOrBlank()) all else all.filter { it.muscleGroup.contains(muscleGroup, ignoreCase = true) }
-            } else throw err
+    suspend fun fetchExercises(scopeId: String, muscleGroup: String? = null): Result<List<ExerciseDto>> =
+        readTrainingSnapshot<List<ExerciseDto>>(scopeId, "exercises") { session ->
+            // Keep a complete authorized snapshot; a filtered request must not replace it.
+            api.listExercises(null, session)
+        }.map { all ->
+            if (muscleGroup.isNullOrBlank()) all else all.filter { it.muscleGroup.contains(muscleGroup, ignoreCase = true) }
+        }
+
+    suspend fun fetchRoutines(scopeId: String): Result<List<WorkoutRoutineDto>> =
+        readTrainingSnapshot(scopeId, "routines") { session -> api.listRoutines(session) }
+
+    private suspend inline fun <reified T> readTrainingSnapshot(
+        accountId: String,
+        resource: String,
+        crossinline fetch: suspend (TrainingReadSession?) -> Result<T>
+    ): Result<T> = GymVipHttpClient.safeApiCall {
+        if (accountId.isBlank()) throw AppError.Unauthorized("Inicia sesión para consultar tu entrenamiento.")
+        val origin = api.snapshotOrigin
+        val key = trainingSnapshotKey(resource, origin)
+        val session = tokenStore?.let { store ->
+            val token = store.getAccessToken()
+            if (token.isNullOrBlank() || store.getAccountId() != accountId) {
+                throw AppError.Unauthorized("La cuenta cambió. Vuelve a abrir tu entrenamiento.")
+            }
+            TrainingReadSession(accountId, token)
+        }
+        val remote = fetch(session)
+        // Check before reading, writing or invalidating SQLite: late responses belong to the old session.
+        if (origin != api.snapshotOrigin || session != null && !isCurrentSession(session)) {
+            throw AppError.Unauthorized("La cuenta cambió. Vuelve a abrir tu entrenamiento.")
+        }
+        val error = remote.exceptionOrNull()
+        if (error is AppError.Unauthorized || error is AppError.Forbidden) {
+            database.gymVipDatabaseQueries.deletePreference(accountId, key)
+            throw error
+        }
+        if (error != null) {
+            if (error !is AppError.Network && error !is AppError.Server) throw error
+            val cached = readPref(accountId, key)?.takeIf(String::isNotBlank) ?: throw error
+            json.decodeFromString<T>(cached)
+        } else {
+            remote.getOrThrow().also { value -> runCatching { writePref(accountId, key, json.encodeToString(value)) } }
         }
     }
 
-    suspend fun fetchRoutines(scopeId: String): Result<List<WorkoutRoutineDto>> {
-        val remote = api.listRoutines()
-        return remote.onSuccess { list ->
-            runCatching { writePref(scopeId, "cache_routines_json", json.encodeToString(list)) }
-        }.recoverCatching { err ->
-            val cached = readPref(scopeId, "cache_routines_json")
-            if (!cached.isNullOrBlank()) json.decodeFromString<List<WorkoutRoutineDto>>(cached)
-            else throw err
-        }
-    }
+    private suspend fun isCurrentSession(session: TrainingReadSession): Boolean =
+        tokenStore?.let { store ->
+            store.getAccountId() == session.accountId && store.getAccessToken() == session.accessToken &&
+                store.getAccountId() == session.accountId
+        } ?: false
 
     /**
      * Guarda localmente en SQLite primero y sincroniza con el backend usando clientSyncId idempotente.

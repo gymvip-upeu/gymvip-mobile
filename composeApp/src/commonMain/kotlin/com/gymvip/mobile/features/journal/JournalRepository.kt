@@ -74,7 +74,8 @@ class JournalRepository(private val database: GymVipDatabase) {
     }
     private fun readRoutines(accountId: String): List<WorkoutRoutineDto> {
         checkAccount(accountId)
-        return raw(accountId, "cache_routines_json")?.let { json.decodeFromString<List<WorkoutRoutineDto>>(it) } ?: emptyList()
+        return raw(accountId, com.gymvip.mobile.features.training.trainingSnapshotKey("routines"))
+            ?.let { json.decodeFromString<List<WorkoutRoutineDto>>(it) } ?: emptyList()
     }
     suspend fun snapshot(accountId: String): JournalSnapshot = withContext(Dispatchers.Default) {
         database.transactionWithResult {

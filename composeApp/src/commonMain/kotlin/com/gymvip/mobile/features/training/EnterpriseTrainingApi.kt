@@ -20,6 +20,7 @@ class EnterpriseTrainingApi(
     private val explicitBaseUrl: String? = null
 ) {
     private val baseUrl: String get() = explicitBaseUrl ?: GymVipHttpClient.baseUrl
+    internal val snapshotOrigin: String get() = baseUrl
 
     private suspend inline fun <reified T> execute(crossinline request: suspend () -> HttpResponse): Result<T> =
         GymVipHttpClient.safeApiCall {
@@ -38,16 +39,29 @@ class EnterpriseTrainingApi(
             }
         }
 
-    suspend fun listExercises(muscleGroup: String? = null): Result<List<ExerciseDto>> =
+    suspend fun listExercises(muscleGroup: String? = null): Result<List<ExerciseDto>> = listExercises(muscleGroup, null)
+
+    internal suspend fun listExercises(muscleGroup: String?, session: TrainingReadSession?): Result<List<ExerciseDto>> =
         execute {
             client.get("$baseUrl/api/v1/training/exercises") {
+                if (session != null) {
+                    attributes.put(GymVipHttpClient.expectedAccountId, session.accountId)
+                    attributes.put(GymVipHttpClient.expectedAccessToken, session.accessToken)
+                }
                 if (!muscleGroup.isNullOrBlank()) parameter("muscleGroup", muscleGroup)
             }
         }
 
-    suspend fun listRoutines(): Result<List<WorkoutRoutineDto>> =
+    suspend fun listRoutines(): Result<List<WorkoutRoutineDto>> = listRoutines(null)
+
+    internal suspend fun listRoutines(session: TrainingReadSession?): Result<List<WorkoutRoutineDto>> =
         execute {
-            client.get("$baseUrl/api/v1/training/routines")
+            client.get("$baseUrl/api/v1/training/routines") {
+                if (session != null) {
+                    attributes.put(GymVipHttpClient.expectedAccountId, session.accountId)
+                    attributes.put(GymVipHttpClient.expectedAccessToken, session.accessToken)
+                }
+            }
         }
 
     suspend fun recordSession(payload: WorkoutSessionPayload): Result<Map<String, JsonElement>> =
@@ -100,6 +114,8 @@ class EnterpriseTrainingApi(
             }
         }
 }
+
+internal data class TrainingReadSession(val accountId: String, val accessToken: String)
 
 @Serializable
 private data class UpdatePreferredBranchRequest(val preferredBranchId: String)
