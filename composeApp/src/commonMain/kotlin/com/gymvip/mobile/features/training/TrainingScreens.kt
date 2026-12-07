@@ -427,15 +427,31 @@ fun TrainingProgressScreen(
     onBack: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    var summary by remember { mutableStateOf(WorkoutProgressDto()) }
-    var pendingSync by remember { mutableStateOf(0) }
-    var loading by remember { mutableStateOf(true) }
+    var summary by remember(accountId) { mutableStateOf(WorkoutProgressDto()) }
+    var pendingSync by remember(accountId) { mutableStateOf(0) }
+    var legacyPending by remember(accountId) { mutableStateOf(0) }
+    var loading by remember(accountId) { mutableStateOf(true) }
+    var errorMessage by remember(accountId) { mutableStateOf<String?>(null) }
 
     suspend fun reload() {
         loading = true
-        summary = repository.fetchProgress(accountId)
-        pendingSync = repository.pendingWorkoutCount(accountId)
-        loading = false
+        errorMessage = null
+        try {
+            summary = repository.fetchProgress(accountId)
+            legacyPending = repository.legacyPendingWorkoutCount(accountId)
+            pendingSync = repository.pendingWorkoutCount(accountId) - legacyPending
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            summary = WorkoutProgressDto()
+            pendingSync = 0
+            legacyPending = 0
+            errorMessage = if (failure is com.gymvip.mobile.domain.error.AppError.Unauthorized)
+                "La cuenta cambió. Vuelve a cargar tu progreso."
+            else "No se pudo cargar tu progreso. Tus sesiones siguen guardadas; vuelve a intentarlo."
+        } finally {
+            loading = false
+        }
     }
 
     LaunchedEffect(accountId) { reload() }
@@ -458,6 +474,9 @@ fun TrainingProgressScreen(
         ) {
             if (loading) {
                 CircularProgressIndicator()
+            } else if (errorMessage != null) {
+                Text(errorMessage.orEmpty(), color = MaterialTheme.colorScheme.error)
+                OutlinedButton(onClick = { scope.launch { reload() } }) { Text("Volver a cargar") }
             } else {
                 Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -470,6 +489,9 @@ fun TrainingProgressScreen(
                         if (pendingSync > 0) {
                             Text("$pendingSync ${if (pendingSync == 1) "sesión pendiente" else "sesiones pendientes"} de sincronizar", color = MaterialTheme.colorScheme.primary)
                             OutlinedButton(onClick = { scope.launch { reload() } }) { Text("Sincronizar ahora") }
+                        }
+                        if (legacyPending > 0) {
+                            Text("$legacyPending ${if (legacyPending == 1) "registro antiguo conservado" else "registros antiguos conservados"}. Soporte debe verificar su origen antes de recuperarlos.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }

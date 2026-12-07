@@ -64,17 +64,22 @@ class EnterpriseTrainingApi(
             }
         }
 
-    suspend fun recordSession(payload: WorkoutSessionPayload): Result<Map<String, JsonElement>> =
+    internal suspend fun recordSession(payload: WorkoutSessionPayload, session: TrainingSyncSession): Result<Map<String, JsonElement>> =
         execute {
-            client.post("$baseUrl/api/v1/training/sessions") {
+            client.post("${session.origin}/api/v1/training/sessions") {
+                attributes.put(GymVipHttpClient.expectedAccountId, session.accountId)
+                attributes.put(GymVipHttpClient.expectedAccessToken, session.accessToken)
                 contentType(ContentType.Application.Json)
                 setBody(payload)
             }
         }
 
-    suspend fun getProgress(): Result<WorkoutProgressDto> =
+    internal suspend fun getProgress(session: TrainingSyncSession): Result<WorkoutProgressDto> =
         execute {
-            client.get("$baseUrl/api/v1/training/progress")
+            client.get("${session.origin}/api/v1/training/progress") {
+                attributes.put(GymVipHttpClient.expectedAccountId, session.accountId)
+                attributes.put(GymVipHttpClient.expectedAccessToken, session.accessToken)
+            }
         }
 
     suspend fun listClasses(): Result<List<GymClassDto>> =
@@ -116,6 +121,7 @@ class EnterpriseTrainingApi(
 }
 
 internal data class TrainingReadSession(val accountId: String, val accessToken: String)
+internal data class TrainingSyncSession(val accountId: String, val accessToken: String, val origin: String)
 
 @Serializable
 private data class UpdatePreferredBranchRequest(val preferredBranchId: String)

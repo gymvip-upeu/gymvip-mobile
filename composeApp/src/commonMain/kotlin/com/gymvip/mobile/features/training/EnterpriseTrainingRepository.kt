@@ -5,6 +5,8 @@ import com.gymvip.mobile.data.local.SecureTokenStore
 import com.gymvip.mobile.data.remote.api.GymVipHttpClient
 import com.gymvip.mobile.domain.error.AppError
 import com.gymvip.mobile.domain.repository.ConfigRepository
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -19,6 +21,7 @@ class EnterpriseTrainingRepository(
     private val tokenStore: SecureTokenStore? = null
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val workoutSyncMutex = Mutex()
 
     private fun readPref(scope: String, key: String): String? =
         database.gymVipDatabaseQueries.selectPreference(scope, key).executeAsOneOrNull()
@@ -68,7 +71,8 @@ class EnterpriseTrainingRepository(
     }
 
     internal fun hasQueuedWorkout(accountId: String, syncId: String): Boolean =
-        loadPendingWorkouts(accountId).any { it.clientSyncId == syncId }
+        (loadPendingWorkouts(accountId, api.snapshotOrigin) + loadLegacyPendingWorkouts(accountId))
+            .any { it.clientSyncId == syncId }
 
     suspend fun fetchGyms(query: String? = null, district: String? = null, scopeId: String = "__public__"): Result<List<PublishedGymDto>> {
         val remote = api.listPublishedGyms(query, district)
@@ -163,10 +167,16 @@ class EnterpriseTrainingRepository(
      * Si no hay conexión, deja la sesión en cola local para sincronización posterior sin pérdida de datos.
      */
     suspend fun saveAndSyncWorkoutSession(accountId: String, payload: WorkoutSessionPayload): Pair<Boolean, String> {
-        val pending = loadPendingWorkouts(accountId).toMutableList()
+        val session = captureSyncSession(accountId)
+            ?: return false to "La cuenta cambió. Vuelve a abrir tu entrenamiento."
+        // A legacy queue has no trustworthy API origin. Never relabel or replay it automatically.
+        if (loadLegacyPendingWorkouts(accountId).any { it.clientSyncId == payload.clientSyncId }) {
+            return false to "El entrenamiento sigue guardado en este dispositivo y requiere recuperar su origen con soporte."
+        }
+        val pending = loadPendingWorkouts(accountId, session.origin).toMutableList()
         if (pending.none { it.clientSyncId == payload.clientSyncId }) {
             pending.add(payload)
-            writePref(accountId, "pending_workout_sync_json", json.encodeToString(pending))
+            writePref(accountId, pendingWorkoutKey(session.origin), json.encodeToString(pending))
         }
 
         val localHistory = loadLocalSessions(accountId).toMutableList()
@@ -185,8 +195,8 @@ class EnterpriseTrainingRepository(
             writePref(accountId, "local_workout_sessions_json", json.encodeToString(localHistory))
         }
 
-        val syncedCount = syncPendingWorkouts(accountId)
-        return if (syncedCount > 0) {
+        syncPendingWorkouts(session)
+        return if (isCurrentSyncSession(session) && loadPendingWorkouts(accountId, session.origin).none { it.clientSyncId == payload.clientSyncId }) {
             true to "Entrenamiento registrado y sincronizado con el servidor."
         } else {
             false to "Entrenamiento guardado localmente en el dispositivo. Se sincronizará automáticamente al recuperar conexión."
@@ -194,21 +204,58 @@ class EnterpriseTrainingRepository(
     }
 
     suspend fun syncPendingWorkouts(accountId: String): Int {
-        val pending = loadPendingWorkouts(accountId)
-        if (pending.isEmpty()) return 0
-        val remaining = mutableListOf<WorkoutSessionPayload>()
-        var synced = 0
-        for (item in pending) {
-            val res = api.recordSession(item)
-            if (res.isSuccess) synced++ else remaining.add(item)
-        }
-        writePref(accountId, "pending_workout_sync_json", json.encodeToString(remaining))
-        return synced
+        val session = captureSyncSession(accountId) ?: return 0
+        return syncPendingWorkouts(session)
     }
 
+    private suspend fun syncPendingWorkouts(session: TrainingSyncSession): Int = workoutSyncMutex.withLock {
+        if (!isCurrentSyncSession(session)) return@withLock 0
+        val pending = loadPendingWorkouts(session.accountId, session.origin)
+        var synced = 0
+        for (item in pending) {
+            if (!isCurrentSyncSession(session)) break
+            val res = api.recordSession(item, session)
+            // The server may have accepted this ID, but a replaced session cannot acknowledge it locally.
+            // Retrying the same clientSyncId reconciles that uncertainty without creating another workout.
+            if (!isCurrentSyncSession(session)) break
+            if (res.isSuccess) {
+                val remaining = loadPendingWorkouts(session.accountId, session.origin)
+                    .filterNot { it.clientSyncId == item.clientSyncId }
+                writePref(session.accountId, pendingWorkoutKey(session.origin), json.encodeToString(remaining))
+                synced++
+            }
+        }
+        synced
+    }
+
+    private suspend fun captureSyncSession(accountId: String): TrainingSyncSession? {
+        if (accountId.isBlank()) return null
+        val store = tokenStore ?: return null
+        val origin = api.snapshotOrigin
+        val token = store.getAccessToken()?.takeIf(String::isNotBlank) ?: return null
+        return TrainingSyncSession(accountId, token, origin).takeIf { isCurrentSyncSession(it) }
+    }
+
+    private suspend fun isCurrentSyncSession(session: TrainingSyncSession): Boolean =
+        tokenStore?.let { store ->
+            session.origin == api.snapshotOrigin && session.origin == GymVipHttpClient.baseUrl &&
+                store.getAccountId() == session.accountId && store.getAccessToken() == session.accessToken &&
+                store.getAccountId() == session.accountId &&
+                session.origin == api.snapshotOrigin && session.origin == GymVipHttpClient.baseUrl
+        } ?: false
+
     suspend fun fetchProgress(accountId: String): WorkoutProgressDto {
-        syncPendingWorkouts(accountId)
-        val remote = api.getProgress().getOrNull()
+        val session = captureSyncSession(accountId)
+            ?: throw AppError.Unauthorized("La cuenta cambió. Vuelve a abrir tu entrenamiento.")
+        syncPendingWorkouts(session)
+        if (!isCurrentSyncSession(session)) {
+            throw AppError.Unauthorized("La cuenta cambió. Vuelve a abrir tu entrenamiento.")
+        }
+        val result = api.getProgress(session)
+        if (!isCurrentSyncSession(session)) {
+            throw AppError.Unauthorized("La cuenta cambió. Vuelve a abrir tu entrenamiento.")
+        }
+        val remote = result.getOrNull()
         val local = loadLocalSessions(accountId)
         return if (remote != null) {
             val merged = (remote.recentSessions + local.filter { l -> remote.recentSessions.none { it.completedAt == l.completedAt && it.routineTitle == l.routineTitle } })
@@ -241,10 +288,21 @@ class EnterpriseTrainingRepository(
         }
     }
 
-    fun pendingWorkoutCount(accountId: String): Int = loadPendingWorkouts(accountId).size
+    fun pendingWorkoutCount(accountId: String): Int =
+        loadPendingWorkouts(accountId, api.snapshotOrigin).size + loadLegacyPendingWorkouts(accountId).size
 
-    private fun loadPendingWorkouts(accountId: String): List<WorkoutSessionPayload> {
-        val raw = readPref(accountId, "pending_workout_sync_json") ?: return emptyList()
+    internal fun legacyPendingWorkoutCount(accountId: String): Int = loadLegacyPendingWorkouts(accountId).size
+
+    private fun pendingWorkoutKey(origin: String) = "training_pending_workout_sync_v2:$origin"
+
+    private fun loadPendingWorkouts(accountId: String, origin: String): List<WorkoutSessionPayload> =
+        readPendingWorkouts(accountId, pendingWorkoutKey(origin))
+
+    private fun loadLegacyPendingWorkouts(accountId: String): List<WorkoutSessionPayload> =
+        readPendingWorkouts(accountId, "pending_workout_sync_json")
+
+    private fun readPendingWorkouts(accountId: String, key: String): List<WorkoutSessionPayload> {
+        val raw = readPref(accountId, key) ?: return emptyList()
         return runCatching { json.decodeFromString<List<WorkoutSessionPayload>>(raw) }.getOrDefault(emptyList())
     }
 
