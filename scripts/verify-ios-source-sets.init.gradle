@@ -1,0 +1,29 @@
+// Run with: ./gradlew -I scripts/verify-ios-source-sets.init.gradle help
+// Inspect the configured compilations, without requiring Xcode or hiding disabled native targets.
+gradle.projectsEvaluated {
+    def app = gradle.rootProject.project(':composeApp')
+    def kotlin = app.extensions.getByName('kotlin')
+    ['iosArm64', 'iosSimulatorArm64'].each { targetName ->
+        def target = kotlin.targets.getByName(targetName)
+        def mainSources = target.compilations.getByName('main').allKotlinSourceSets.collect { it.name }
+        def testSources = target.compilations.getByName('test').allKotlinSourceSets.collect { it.name }
+        if (!mainSources.containsAll(['commonMain', 'iosMain']) || !testSources.containsAll(['commonTest', 'iosTest']) || testSources.contains('jvmTest')) {
+            throw new GradleException("Invalid iOS source hierarchy for ${targetName}: main=${mainSources}, test=${testSources}")
+        }
+        println "IOS_SOURCE_SETS ${targetName}: main=${mainSources.sort()}, test=${testSources.sort()}"
+    }
+    ['desktop', 'android'].each { targetName ->
+        def target = kotlin.targets.getByName(targetName)
+        def testCompilations = target.compilations.findAll {
+            targetName == 'android' ? it.name.toLowerCase().endsWith('unittest') : it.name == 'test'
+        }
+        if (testCompilations.isEmpty()) {
+            throw new GradleException("No host test compilations found for ${targetName}: ${target.compilations.names}")
+        }
+        testCompilations.each { compilation ->
+            if (!compilation.allKotlinSourceSets.collect { it.name }.contains('jvmTest')) {
+                throw new GradleException("The JVM-only test bridge is missing for ${targetName}/${compilation.name}")
+            }
+        }
+    }
+}

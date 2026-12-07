@@ -32,7 +32,7 @@ jobs:
       - name: Compile shared iOS code without signing
         run: |
           chmod +x ./gradlew
-          ./gradlew :composeApp:linkDebugFrameworkIosSimulatorArm64 \
+          ./gradlew -I scripts/verify-ios-source-sets.init.gradle :composeApp:linkDebugFrameworkIosSimulatorArm64 \
             -Pgymvip.firebase=false --no-daemon --max-workers=2 \
             -Dorg.gradle.jvmargs=-Xmx3g
       - name: Verify generated framework
