@@ -11,11 +11,31 @@ data class CompanyRequestDto(
     val message: String? = null, val reviewNotes: String? = null, val createdAtUtc: String? = null,
     val updatedAtUtc: String? = null, val fiscalStatus: String? = null, val fiscalCondition: String? = null,
     val verifiedBusinessName: String? = null, val representativeEvidence: String? = null,
-    val verifiedContactAt: String? = null, val invitationStatus: String? = null
+    val verifiedContactAt: String? = null, val invitationStatus: String? = null,
+    val organizationId: String? = null, val organizationName: String? = null,
+    val organizationStatus: String? = null, val contactStatus: String? = null
 ) {
-    val canApprove: Boolean get() = status !in setOf("APROBADA", "INVITACION_ENVIADA", "ACTIVADA", "RECHAZADA", "ARCHIVADA") &&
-        fiscalStatus == "ACTIVO" && fiscalCondition == "HABIDO" && !verifiedContactAt.isNullOrBlank() && !representativeEvidence.isNullOrBlank()
+    val canApprove: Boolean get() = status in setOf("RECIBIDA", "EN_REVISION", "OBSERVADA")
     override fun toString() = "CompanyRequestDto(datos omitidos)"
+}
+
+@Serializable
+data class ApproveCompanyRequest(val requestId: String, val contactAuthorized: Boolean)
+
+@Serializable
+data class CompanyApprovalResult(
+    val requestId: String,
+    val status: String,
+    val organizationId: String,
+    val organizationCode: String? = null,
+    val organizationName: String? = null,
+    val organizationStatus: String? = null,
+    val emailStatus: String? = null,
+    val contactStatus: String? = null,
+    val contactAuthorized: Boolean? = null,
+    val contactActivatedAt: String? = null
+) {
+    override fun toString() = "CompanyApprovalResult(datos omitidos)"
 }
 
 @Serializable

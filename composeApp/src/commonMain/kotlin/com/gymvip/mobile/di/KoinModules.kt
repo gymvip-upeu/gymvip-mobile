@@ -47,7 +47,7 @@ fun appModules(
         single<LegalConsentRepository> { LegalConsentRepositoryImpl(get(), get()) }
         single<ConfigRepository> { ConfigRepositoryImpl(get()) }
         single { PendingCheckoutRepository(get()) }
-        single { EnterpriseTrainingRepository(get(), get(), get()) }
+        single { EnterpriseTrainingRepository(get(), get(), get(), get()) }
         single { com.gymvip.mobile.features.journal.JournalRepository(get()) }
     },
     module {

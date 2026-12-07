@@ -1,7 +1,12 @@
 package com.gymvip.mobile.features.training
 
 import com.gymvip.mobile.data.local.GymVipDatabase
+import com.gymvip.mobile.data.local.SecureTokenStore
+import com.gymvip.mobile.data.remote.api.GymVipHttpClient
+import com.gymvip.mobile.domain.error.AppError
 import com.gymvip.mobile.domain.repository.ConfigRepository
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -12,9 +17,11 @@ import kotlinx.serialization.json.Json
 class EnterpriseTrainingRepository(
     private val api: EnterpriseTrainingApi,
     private val database: GymVipDatabase,
-    private val configRepository: ConfigRepository
+    private val configRepository: ConfigRepository,
+    private val tokenStore: SecureTokenStore? = null
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val workoutSyncMutex = Mutex()
 
     private fun readPref(scope: String, key: String): String? =
         database.gymVipDatabaseQueries.selectPreference(scope, key).executeAsOneOrNull()
@@ -64,7 +71,8 @@ class EnterpriseTrainingRepository(
     }
 
     internal fun hasQueuedWorkout(accountId: String, syncId: String): Boolean =
-        loadPendingWorkouts(accountId).any { it.clientSyncId == syncId }
+        (loadPendingWorkouts(accountId, api.snapshotOrigin) + loadLegacyPendingWorkouts(accountId))
+            .any { it.clientSyncId == syncId }
 
     suspend fun fetchGyms(query: String? = null, district: String? = null, scopeId: String = "__public__"): Result<List<PublishedGymDto>> {
         val remote = api.listPublishedGyms(query, district)
@@ -77,12 +85,19 @@ class EnterpriseTrainingRepository(
         }
     }
 
-    suspend fun selectPreferredBranch(branch: PublishedBranchDto) {
-        configRepository.setPreferredBranch(branch.id, branch.name)
-        runCatching {
-            api.updatePreferences(UserPreferencesDto(preferredBranchId = branch.id))
+    suspend fun selectPreferredBranch(accountId: String, branch: PublishedBranchDto): Result<Unit> =
+        GymVipHttpClient.safeApiCall {
+            if (accountId.isBlank() || branch.id.isBlank() || branch.name.isBlank()) {
+                throw AppError.Validation("Selecciona una sede válida desde el directorio.")
+            }
+            val saved = api.updatePreferredBranch(accountId, branch.id).getOrThrow()
+            if (saved.preferredBranchId != branch.id) {
+                throw AppError.Server(502, "El servidor no confirmó la sede preferida.")
+            }
+            if (!configRepository.setPreferredBranch(branch.id, branch.name, expectedAccountId = accountId)) {
+                throw AppError.Unauthorized("La cuenta cambió. Vuelve a abrir el directorio.")
+            }
         }
-    }
 
     suspend fun toggleFavoriteGym(accountId: String, gymId: String): Set<String> {
         val current = getFavoriteGymIds(accountId).toMutableSet()
@@ -96,39 +111,72 @@ class EnterpriseTrainingRepository(
         return runCatching { json.decodeFromString<List<String>>(raw).toSet() }.getOrDefault(emptySet())
     }
 
-    suspend fun fetchExercises(scopeId: String, muscleGroup: String? = null): Result<List<ExerciseDto>> {
-        val remote = api.listExercises(muscleGroup)
-        return remote.onSuccess { list ->
-            runCatching { writePref(scopeId, "cache_exercises_json", json.encodeToString(list)) }
-        }.recoverCatching { err ->
-            val cached = readPref(scopeId, "cache_exercises_json")
-            if (!cached.isNullOrBlank()) {
-                val all = json.decodeFromString<List<ExerciseDto>>(cached)
-                if (muscleGroup.isNullOrBlank()) all else all.filter { it.muscleGroup.contains(muscleGroup, ignoreCase = true) }
-            } else throw err
+    suspend fun fetchExercises(scopeId: String, muscleGroup: String? = null): Result<List<ExerciseDto>> =
+        readTrainingSnapshot<List<ExerciseDto>>(scopeId, "exercises") { session ->
+            // Keep a complete authorized snapshot; a filtered request must not replace it.
+            api.listExercises(null, session)
+        }.map { all ->
+            if (muscleGroup.isNullOrBlank()) all else all.filter { it.muscleGroup.contains(muscleGroup, ignoreCase = true) }
+        }
+
+    suspend fun fetchRoutines(scopeId: String): Result<List<WorkoutRoutineDto>> =
+        readTrainingSnapshot(scopeId, "routines") { session -> api.listRoutines(session) }
+
+    private suspend inline fun <reified T> readTrainingSnapshot(
+        accountId: String,
+        resource: String,
+        crossinline fetch: suspend (TrainingReadSession?) -> Result<T>
+    ): Result<T> = GymVipHttpClient.safeApiCall {
+        if (accountId.isBlank()) throw AppError.Unauthorized("Inicia sesión para consultar tu entrenamiento.")
+        val origin = api.snapshotOrigin
+        val key = trainingSnapshotKey(resource, origin)
+        val session = tokenStore?.let { store ->
+            val token = store.getAccessToken()
+            if (token.isNullOrBlank() || store.getAccountId() != accountId) {
+                throw AppError.Unauthorized("La cuenta cambió. Vuelve a abrir tu entrenamiento.")
+            }
+            TrainingReadSession(accountId, token)
+        }
+        val remote = fetch(session)
+        // Check before reading, writing or invalidating SQLite: late responses belong to the old session.
+        if (origin != api.snapshotOrigin || session != null && !isCurrentSession(session)) {
+            throw AppError.Unauthorized("La cuenta cambió. Vuelve a abrir tu entrenamiento.")
+        }
+        val error = remote.exceptionOrNull()
+        if (error is AppError.Unauthorized || error is AppError.Forbidden) {
+            database.gymVipDatabaseQueries.deletePreference(accountId, key)
+            throw error
+        }
+        if (error != null) {
+            if (error !is AppError.Network && error !is AppError.Server) throw error
+            val cached = readPref(accountId, key)?.takeIf(String::isNotBlank) ?: throw error
+            json.decodeFromString<T>(cached)
+        } else {
+            remote.getOrThrow().also { value -> runCatching { writePref(accountId, key, json.encodeToString(value)) } }
         }
     }
 
-    suspend fun fetchRoutines(scopeId: String): Result<List<WorkoutRoutineDto>> {
-        val remote = api.listRoutines()
-        return remote.onSuccess { list ->
-            runCatching { writePref(scopeId, "cache_routines_json", json.encodeToString(list)) }
-        }.recoverCatching { err ->
-            val cached = readPref(scopeId, "cache_routines_json")
-            if (!cached.isNullOrBlank()) json.decodeFromString<List<WorkoutRoutineDto>>(cached)
-            else throw err
-        }
-    }
+    private suspend fun isCurrentSession(session: TrainingReadSession): Boolean =
+        tokenStore?.let { store ->
+            store.getAccountId() == session.accountId && store.getAccessToken() == session.accessToken &&
+                store.getAccountId() == session.accountId
+        } ?: false
 
     /**
      * Guarda localmente en SQLite primero y sincroniza con el backend usando clientSyncId idempotente.
      * Si no hay conexión, deja la sesión en cola local para sincronización posterior sin pérdida de datos.
      */
     suspend fun saveAndSyncWorkoutSession(accountId: String, payload: WorkoutSessionPayload): Pair<Boolean, String> {
-        val pending = loadPendingWorkouts(accountId).toMutableList()
+        val session = captureSyncSession(accountId)
+            ?: return false to "La cuenta cambió. Vuelve a abrir tu entrenamiento."
+        // A legacy queue has no trustworthy API origin. Never relabel or replay it automatically.
+        if (loadLegacyPendingWorkouts(accountId).any { it.clientSyncId == payload.clientSyncId }) {
+            return false to "El entrenamiento sigue guardado en este dispositivo y requiere recuperar su origen con soporte."
+        }
+        val pending = loadPendingWorkouts(accountId, session.origin).toMutableList()
         if (pending.none { it.clientSyncId == payload.clientSyncId }) {
             pending.add(payload)
-            writePref(accountId, "pending_workout_sync_json", json.encodeToString(pending))
+            writePref(accountId, pendingWorkoutKey(session.origin), json.encodeToString(pending))
         }
 
         val localHistory = loadLocalSessions(accountId).toMutableList()
@@ -147,8 +195,8 @@ class EnterpriseTrainingRepository(
             writePref(accountId, "local_workout_sessions_json", json.encodeToString(localHistory))
         }
 
-        val syncedCount = syncPendingWorkouts(accountId)
-        return if (syncedCount > 0) {
+        syncPendingWorkouts(session)
+        return if (isCurrentSyncSession(session) && loadPendingWorkouts(accountId, session.origin).none { it.clientSyncId == payload.clientSyncId }) {
             true to "Entrenamiento registrado y sincronizado con el servidor."
         } else {
             false to "Entrenamiento guardado localmente en el dispositivo. Se sincronizará automáticamente al recuperar conexión."
@@ -156,21 +204,58 @@ class EnterpriseTrainingRepository(
     }
 
     suspend fun syncPendingWorkouts(accountId: String): Int {
-        val pending = loadPendingWorkouts(accountId)
-        if (pending.isEmpty()) return 0
-        val remaining = mutableListOf<WorkoutSessionPayload>()
-        var synced = 0
-        for (item in pending) {
-            val res = api.recordSession(item)
-            if (res.isSuccess) synced++ else remaining.add(item)
-        }
-        writePref(accountId, "pending_workout_sync_json", json.encodeToString(remaining))
-        return synced
+        val session = captureSyncSession(accountId) ?: return 0
+        return syncPendingWorkouts(session)
     }
 
+    private suspend fun syncPendingWorkouts(session: TrainingSyncSession): Int = workoutSyncMutex.withLock {
+        if (!isCurrentSyncSession(session)) return@withLock 0
+        val pending = loadPendingWorkouts(session.accountId, session.origin)
+        var synced = 0
+        for (item in pending) {
+            if (!isCurrentSyncSession(session)) break
+            val res = api.recordSession(item, session)
+            // The server may have accepted this ID, but a replaced session cannot acknowledge it locally.
+            // Retrying the same clientSyncId reconciles that uncertainty without creating another workout.
+            if (!isCurrentSyncSession(session)) break
+            if (res.isSuccess) {
+                val remaining = loadPendingWorkouts(session.accountId, session.origin)
+                    .filterNot { it.clientSyncId == item.clientSyncId }
+                writePref(session.accountId, pendingWorkoutKey(session.origin), json.encodeToString(remaining))
+                synced++
+            }
+        }
+        synced
+    }
+
+    private suspend fun captureSyncSession(accountId: String): TrainingSyncSession? {
+        if (accountId.isBlank()) return null
+        val store = tokenStore ?: return null
+        val origin = api.snapshotOrigin
+        val token = store.getAccessToken()?.takeIf(String::isNotBlank) ?: return null
+        return TrainingSyncSession(accountId, token, origin).takeIf { isCurrentSyncSession(it) }
+    }
+
+    private suspend fun isCurrentSyncSession(session: TrainingSyncSession): Boolean =
+        tokenStore?.let { store ->
+            session.origin == api.snapshotOrigin && session.origin == GymVipHttpClient.baseUrl &&
+                store.getAccountId() == session.accountId && store.getAccessToken() == session.accessToken &&
+                store.getAccountId() == session.accountId &&
+                session.origin == api.snapshotOrigin && session.origin == GymVipHttpClient.baseUrl
+        } ?: false
+
     suspend fun fetchProgress(accountId: String): WorkoutProgressDto {
-        syncPendingWorkouts(accountId)
-        val remote = api.getProgress().getOrNull()
+        val session = captureSyncSession(accountId)
+            ?: throw AppError.Unauthorized("La cuenta cambió. Vuelve a abrir tu entrenamiento.")
+        syncPendingWorkouts(session)
+        if (!isCurrentSyncSession(session)) {
+            throw AppError.Unauthorized("La cuenta cambió. Vuelve a abrir tu entrenamiento.")
+        }
+        val result = api.getProgress(session)
+        if (!isCurrentSyncSession(session)) {
+            throw AppError.Unauthorized("La cuenta cambió. Vuelve a abrir tu entrenamiento.")
+        }
+        val remote = result.getOrNull()
         val local = loadLocalSessions(accountId)
         return if (remote != null) {
             val merged = (remote.recentSessions + local.filter { l -> remote.recentSessions.none { it.completedAt == l.completedAt && it.routineTitle == l.routineTitle } })
@@ -203,10 +288,21 @@ class EnterpriseTrainingRepository(
         }
     }
 
-    fun pendingWorkoutCount(accountId: String): Int = loadPendingWorkouts(accountId).size
+    fun pendingWorkoutCount(accountId: String): Int =
+        loadPendingWorkouts(accountId, api.snapshotOrigin).size + loadLegacyPendingWorkouts(accountId).size
 
-    private fun loadPendingWorkouts(accountId: String): List<WorkoutSessionPayload> {
-        val raw = readPref(accountId, "pending_workout_sync_json") ?: return emptyList()
+    internal fun legacyPendingWorkoutCount(accountId: String): Int = loadLegacyPendingWorkouts(accountId).size
+
+    private fun pendingWorkoutKey(origin: String) = "training_pending_workout_sync_v2:$origin"
+
+    private fun loadPendingWorkouts(accountId: String, origin: String): List<WorkoutSessionPayload> =
+        readPendingWorkouts(accountId, pendingWorkoutKey(origin))
+
+    private fun loadLegacyPendingWorkouts(accountId: String): List<WorkoutSessionPayload> =
+        readPendingWorkouts(accountId, "pending_workout_sync_json")
+
+    private fun readPendingWorkouts(accountId: String, key: String): List<WorkoutSessionPayload> {
+        val raw = readPref(accountId, key) ?: return emptyList()
         return runCatching { json.decodeFromString<List<WorkoutSessionPayload>>(raw) }.getOrDefault(emptyList())
     }
 

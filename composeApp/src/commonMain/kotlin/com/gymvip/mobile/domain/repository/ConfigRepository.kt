@@ -1,6 +1,9 @@
 package com.gymvip.mobile.domain.repository
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+data class PreferredBranch(val accountId: String, val id: String, val name: String)
 
 interface ConfigRepository {
     suspend fun setActiveAccount(accountId: String?)
@@ -27,8 +30,9 @@ interface ConfigRepository {
     suspend fun setShowGuides(enabled: Boolean)
     suspend fun resetGuidesAndTutorials()
 
-    fun getPreferredBranchName(): Flow<String?>
-    suspend fun setPreferredBranch(branchId: String?, branchName: String?)
+    fun getPreferredBranch(): Flow<PreferredBranch?>
+    fun getPreferredBranchName(): Flow<String?> = getPreferredBranch().map { it?.name }
+    suspend fun setPreferredBranch(branchId: String, branchName: String, expectedAccountId: String? = null): Boolean
     
     // Preferencias de banderas (onboarding, ayudas contextuales, permisos)
     suspend fun getBooleanPreference(key: String, defaultValue: Boolean = false): Boolean

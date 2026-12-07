@@ -3,6 +3,7 @@ package com.gymvip.mobile.features.journal
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.gymvip.mobile.data.local.GymVipDatabase
 import com.gymvip.mobile.features.training.WorkoutSessionSummaryDto
+import com.gymvip.mobile.features.training.trainingSnapshotKey
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.encodeToString
@@ -36,14 +37,14 @@ class JournalTest {
             val db = GymVipDatabase(driver); val repo = JournalRepository(db)
             repo.save("a", entry())
             db.gymVipDatabaseQueries.upsertPreference("a", "local_workout_sessions_json", "invalid sessions")
-            db.gymVipDatabaseQueries.upsertPreference("a", "cache_routines_json", "invalid routines")
+            db.gymVipDatabaseQueries.upsertPreference("a", trainingSnapshotKey("routines"), "invalid routines")
             val snapshot = repo.snapshot("a")
             assertEquals(1, snapshot.days.size)
             assertEquals(2, snapshot.warnings.size)
             assertTrue(snapshot.routines.isEmpty())
             repo.save("a", entry().copy(notes = "Sigo registrando"))
             assertEquals("invalid sessions", db.gymVipDatabaseQueries.selectPreference("a", "local_workout_sessions_json").executeAsOne())
-            assertEquals("invalid routines", db.gymVipDatabaseQueries.selectPreference("a", "cache_routines_json").executeAsOne())
+            assertEquals("invalid routines", db.gymVipDatabaseQueries.selectPreference("a", trainingSnapshotKey("routines")).executeAsOne())
             db.gymVipDatabaseQueries.upsertPreference("a", "journal_entries_v1_json", "invalid journal")
             assertFailsWith<Exception> { repo.save("a", entry(id = "other")) }
             assertEquals("invalid journal", db.gymVipDatabaseQueries.selectPreference("a", "journal_entries_v1_json").executeAsOne())

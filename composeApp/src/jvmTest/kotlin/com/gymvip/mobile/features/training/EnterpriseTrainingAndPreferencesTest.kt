@@ -2,6 +2,7 @@ package com.gymvip.mobile.features.training
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.gymvip.mobile.data.local.GymVipDatabase
+import com.gymvip.mobile.data.local.SecureTokenStore
 import com.gymvip.mobile.data.remote.api.GymVipHttpClient
 import com.gymvip.mobile.data.repository.ConfigRepositoryImpl
 import io.ktor.client.engine.mock.MockEngine
@@ -69,8 +70,18 @@ class EnterpriseTrainingAndPreferencesTest {
                 )
             }
         }
-        val api = EnterpriseTrainingApi(GymVipHttpClient.create(engine = mockEngine))
-        val repo = EnterpriseTrainingRepository(api, db, config)
+        val session = object : SecureTokenStore {
+            override suspend fun getAccountId() = "acc-train"
+            override suspend fun getAccessToken() = "test-token"
+            override suspend fun getRefreshToken(): String? = null
+            override suspend fun saveTokens(accessToken: String, refreshToken: String?, accountId: String) = Unit
+            override suspend fun clear() = Unit
+            override suspend fun saveRememberedIdentifier(identifier: String) = Unit
+            override suspend fun getRememberedIdentifier(): String? = null
+            override suspend fun clearRememberedIdentifier() = Unit
+        }
+        val api = EnterpriseTrainingApi(GymVipHttpClient.create(engine = mockEngine, tokenStore = session))
+        val repo = EnterpriseTrainingRepository(api, db, config, session)
 
         val payload = WorkoutSessionPayload(
             routineId = "r-1",

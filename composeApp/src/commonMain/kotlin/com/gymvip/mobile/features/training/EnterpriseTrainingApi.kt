@@ -12,6 +12,7 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
 class EnterpriseTrainingApi(
@@ -19,6 +20,7 @@ class EnterpriseTrainingApi(
     private val explicitBaseUrl: String? = null
 ) {
     private val baseUrl: String get() = explicitBaseUrl ?: GymVipHttpClient.baseUrl
+    internal val snapshotOrigin: String get() = baseUrl
 
     private suspend inline fun <reified T> execute(crossinline request: suspend () -> HttpResponse): Result<T> =
         GymVipHttpClient.safeApiCall {
@@ -37,29 +39,47 @@ class EnterpriseTrainingApi(
             }
         }
 
-    suspend fun listExercises(muscleGroup: String? = null): Result<List<ExerciseDto>> =
+    suspend fun listExercises(muscleGroup: String? = null): Result<List<ExerciseDto>> = listExercises(muscleGroup, null)
+
+    internal suspend fun listExercises(muscleGroup: String?, session: TrainingReadSession?): Result<List<ExerciseDto>> =
         execute {
             client.get("$baseUrl/api/v1/training/exercises") {
+                if (session != null) {
+                    attributes.put(GymVipHttpClient.expectedAccountId, session.accountId)
+                    attributes.put(GymVipHttpClient.expectedAccessToken, session.accessToken)
+                }
                 if (!muscleGroup.isNullOrBlank()) parameter("muscleGroup", muscleGroup)
             }
         }
 
-    suspend fun listRoutines(): Result<List<WorkoutRoutineDto>> =
+    suspend fun listRoutines(): Result<List<WorkoutRoutineDto>> = listRoutines(null)
+
+    internal suspend fun listRoutines(session: TrainingReadSession?): Result<List<WorkoutRoutineDto>> =
         execute {
-            client.get("$baseUrl/api/v1/training/routines")
+            client.get("$baseUrl/api/v1/training/routines") {
+                if (session != null) {
+                    attributes.put(GymVipHttpClient.expectedAccountId, session.accountId)
+                    attributes.put(GymVipHttpClient.expectedAccessToken, session.accessToken)
+                }
+            }
         }
 
-    suspend fun recordSession(payload: WorkoutSessionPayload): Result<Map<String, JsonElement>> =
+    internal suspend fun recordSession(payload: WorkoutSessionPayload, session: TrainingSyncSession): Result<Map<String, JsonElement>> =
         execute {
-            client.post("$baseUrl/api/v1/training/sessions") {
+            client.post("${session.origin}/api/v1/training/sessions") {
+                attributes.put(GymVipHttpClient.expectedAccountId, session.accountId)
+                attributes.put(GymVipHttpClient.expectedAccessToken, session.accessToken)
                 contentType(ContentType.Application.Json)
                 setBody(payload)
             }
         }
 
-    suspend fun getProgress(): Result<WorkoutProgressDto> =
+    internal suspend fun getProgress(session: TrainingSyncSession): Result<WorkoutProgressDto> =
         execute {
-            client.get("$baseUrl/api/v1/training/progress")
+            client.get("${session.origin}/api/v1/training/progress") {
+                attributes.put(GymVipHttpClient.expectedAccountId, session.accountId)
+                attributes.put(GymVipHttpClient.expectedAccessToken, session.accessToken)
+            }
         }
 
     suspend fun listClasses(): Result<List<GymClassDto>> =
@@ -89,4 +109,19 @@ class EnterpriseTrainingApi(
                 setBody(dto)
             }
         }
+
+    suspend fun updatePreferredBranch(accountId: String, branchId: String): Result<UserPreferencesDto> =
+        execute {
+            client.put("$baseUrl/api/v1/preferences") {
+                attributes.put(GymVipHttpClient.expectedAccountId, accountId)
+                contentType(ContentType.Application.Json)
+                setBody(UpdatePreferredBranchRequest(branchId))
+            }
+        }
 }
+
+internal data class TrainingReadSession(val accountId: String, val accessToken: String)
+internal data class TrainingSyncSession(val accountId: String, val accessToken: String, val origin: String)
+
+@Serializable
+private data class UpdatePreferredBranchRequest(val preferredBranchId: String)

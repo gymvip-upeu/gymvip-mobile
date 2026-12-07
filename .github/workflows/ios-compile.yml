@@ -1,0 +1,39 @@
+name: CI iOS framework
+
+on:
+  pull_request:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-framework-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    name: Compile iOS simulator framework
+    # Standard hosted runners are free for this public repository.
+    # Do not silently consume billed minutes if its visibility changes.
+    if: github.event.repository.private == false
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-disabled: true
+      - name: Compile shared iOS code without signing
+        run: |
+          chmod +x ./gradlew
+          ./gradlew -I scripts/verify-ios-source-sets.init.gradle :composeApp:linkDebugFrameworkIosSimulatorArm64 \
+            -Pgymvip.firebase=false --no-daemon --max-workers=2 \
+            -Dorg.gradle.jvmargs=-Xmx3g
+      - name: Verify generated framework
+        run: test -f composeApp/build/bin/iosSimulatorArm64/debugFramework/ComposeApp.framework/ComposeApp

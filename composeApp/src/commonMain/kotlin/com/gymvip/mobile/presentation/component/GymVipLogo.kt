@@ -15,6 +15,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Componente unificado de identidad visual GYM VIP.
@@ -116,25 +119,24 @@ private fun DrawScope.drawStar(center: Offset, radius: Float, color: Color) {
     val path = Path()
     val points = 5
     val innerRadius = radius * 0.45f
-    val doublePi = Math.PI * 2
-    val step = Math.PI / points
+    val step = PI / points
 
-    var angle = -Math.PI / 2
+    var angle = -PI / 2
     path.moveTo(
-        (center.x + radius * Math.cos(angle)).toFloat(),
-        (center.y + radius * Math.sin(angle)).toFloat()
+        (center.x + radius * cos(angle)).toFloat(),
+        (center.y + radius * sin(angle)).toFloat()
     )
 
     for (i in 0 until points) {
         angle += step
         path.lineTo(
-            (center.x + innerRadius * Math.cos(angle)).toFloat(),
-            (center.y + innerRadius * Math.sin(angle)).toFloat()
+            (center.x + innerRadius * cos(angle)).toFloat(),
+            (center.y + innerRadius * sin(angle)).toFloat()
         )
         angle += step
         path.lineTo(
-            (center.x + radius * Math.cos(angle)).toFloat(),
-            (center.y + radius * Math.sin(angle)).toFloat()
+            (center.x + radius * cos(angle)).toFloat(),
+            (center.y + radius * sin(angle)).toFloat()
         )
     }
     path.close()

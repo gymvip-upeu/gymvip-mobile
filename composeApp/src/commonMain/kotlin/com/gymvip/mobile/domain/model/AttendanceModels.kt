@@ -1,5 +1,7 @@
 package com.gymvip.mobile.domain.model
 
+import kotlinx.datetime.LocalDate
+
 /**
  * Modelo de racha y progreso de entrenamiento del socio.
  * Permite visualizar adherencia mensual en la App Móvil.
@@ -42,17 +44,17 @@ object AttendanceStreakCalculator {
             return AttendanceStreak(0, 0, 0)
         }
 
-        val uniqueDates = attendedDatesAscending.toSortedSet()
+        val uniqueDates = attendedDatesAscending.map { LocalDate.parse(it) }.distinct().sorted()
         val total = uniqueDates.size
 
         // Cálculo de racha consecutiva máxima
         var maxStreak = 1
         var currentStreak = 1
 
-        val list = uniqueDates.toList()
-        for (i in 1 until list.size) {
-            // Comparación simple de índices ordenados
-            currentStreak++
+        for (i in 1 until uniqueDates.size) {
+            // The current run ends at the latest supplied date; gaps reset it to one day.
+            val consecutive = uniqueDates[i].toEpochDays().toLong() - uniqueDates[i - 1].toEpochDays().toLong() == 1L
+            currentStreak = if (consecutive) currentStreak + 1 else 1
             if (currentStreak > maxStreak) {
                 maxStreak = currentStreak
             }
@@ -62,7 +64,7 @@ object AttendanceStreakCalculator {
             currentStreakDays = currentStreak,
             maxStreakDays = maxStreak,
             monthlyTotalDays = total,
-            attendedDates = uniqueDates
+            attendedDates = uniqueDates.map { it.toString() }.toSet()
         )
     }
 }

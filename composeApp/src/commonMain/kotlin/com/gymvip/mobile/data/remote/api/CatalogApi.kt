@@ -3,9 +3,11 @@ package com.gymvip.mobile.data.remote.api
 import com.gymvip.mobile.data.remote.dto.AdminSupplementDto
 import com.gymvip.mobile.data.remote.dto.BarcodeUpdateRequestDto
 import com.gymvip.mobile.data.remote.dto.ProductDto
+import com.gymvip.mobile.domain.error.AppError
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.statement.bodyAsBytes
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.request.patch
@@ -15,6 +17,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import kotlinx.serialization.Serializable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlin.math.roundToInt
 
@@ -25,27 +28,44 @@ class CatalogApi(
     private val explicitBaseUrl: String? = baseUrl
     private val baseUrl: String get() = explicitBaseUrl ?: GymVipHttpClient.baseUrl
 
-    suspend fun getCatalogProducts(): Result<List<ProductDto>> = GymVipHttpClient.safeApiCall {
+    suspend fun getCatalogProducts(): Result<List<ProductDto>> = GymVipHttpClient.safeApiCall { fetchProducts(null) }
+
+    internal suspend fun getCatalogProducts(session: CatalogReadSession): Result<List<ProductDto>> = try {
+        Result.success(fetchProducts(session))
+    } catch (error: CatalogAccessRejected) {
+        Result.failure(error)
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Throwable) {
+        Result.failure(GymVipHttpClient.mapThrowableToAppError(error))
+    }
+
+    private suspend fun fetchProducts(session: CatalogReadSession?): List<ProductDto> {
         val pageSize = 50
+        val origin = baseUrl
         val (supplements, promotions) = coroutineScope {
-            val supplements = async { fetchSupplements(pageSize).associateBy { it.id } }
-            val promotions = async { fetchPromotions(pageSize).groupBy { it.supplement.id } }
+            val supplements = async { fetchSupplements(origin, pageSize, session).associateBy { it.id } }
+            val promotions = async { fetchPromotions(origin, pageSize, session).groupBy { it.supplement.id } }
             supplements.await() to promotions.await()
         }
-        supplements.values.map { supplement ->
+        return supplements.values.map { supplement ->
             supplement.toProductDto(promotions[supplement.id].orEmpty())
         }
     }
 
-    private suspend fun fetchSupplements(pageSize: Int): List<CatalogSupplementDto> {
+    private suspend fun fetchSupplements(origin: String, pageSize: Int, session: CatalogReadSession?): List<CatalogSupplementDto> {
         val supplements = linkedMapOf<String, CatalogSupplementDto>()
         var page = 0
         while (true) {
-            val response = client.get("$baseUrl/api/v1/catalog/supplements") {
+            val response = client.get("$origin/api/v1/catalog/supplements") {
+                if (session != null) {
+                    attributes.put(GymVipHttpClient.expectedAccountId, session.accountId)
+                    attributes.put(GymVipHttpClient.expectedAccessToken, session.accessToken)
+                }
                 parameter("page", page)
                 parameter("size", pageSize)
             }
-            if (response.status != HttpStatusCode.OK) throw GymVipHttpClient.parseResponseError(response)
+            checkCatalogResponse(response, session)
             val result = response.body<CatalogSupplementPageDto>()
             val previousSize = supplements.size
             result.content.forEach { supplements[it.id] = it }
@@ -56,16 +76,20 @@ class CatalogApi(
         return supplements.values.toList()
     }
 
-    private suspend fun fetchPromotions(pageSize: Int): List<CatalogPromotionDto> {
+    private suspend fun fetchPromotions(origin: String, pageSize: Int, session: CatalogReadSession?): List<CatalogPromotionDto> {
         val promotions = linkedMapOf<String, CatalogPromotionDto>()
         var page = 0
         while (true) {
-            val response = client.get("$baseUrl/api/v1/catalog/promotions") {
+            val response = client.get("$origin/api/v1/catalog/promotions") {
+                if (session != null) {
+                    attributes.put(GymVipHttpClient.expectedAccountId, session.accountId)
+                    attributes.put(GymVipHttpClient.expectedAccessToken, session.accessToken)
+                }
                 parameter("state", "TODAS")
                 parameter("page", page)
                 parameter("size", pageSize)
             }
-            if (response.status != HttpStatusCode.OK) throw GymVipHttpClient.parseResponseError(response)
+            checkCatalogResponse(response, session)
             val result = response.body<CatalogPromotionPageDto>()
             val previousSize = promotions.size
             result.content.forEach { promotions[it.id] = it }
@@ -74,6 +98,15 @@ class CatalogApi(
             page++
         }
         return promotions.values.toList()
+    }
+
+    private suspend fun checkCatalogResponse(response: HttpResponse, session: CatalogReadSession?) {
+        if (response.status == HttpStatusCode.OK) return
+        val error = GymVipHttpClient.parseResponseError(response)
+        if (session != null && (response.status == HttpStatusCode.Unauthorized || response.status == HttpStatusCode.Forbidden)) {
+            throw CatalogAccessRejected(error)
+        }
+        throw error
     }
 
     private fun CatalogSupplementDto.toProductDto(promotions: List<CatalogPromotionDto>): ProductDto {
@@ -155,6 +188,9 @@ class CatalogApi(
         val THUMBNAIL_PATH = Regex("/api/v1/catalog/supplements/[0-9a-fA-F-]{36}/images/[0-9a-fA-F-]{36}\\?thumbnail=true")
     }
 }
+
+internal class CatalogReadSession(val accountId: String, val accessToken: String)
+internal class CatalogAccessRejected(val error: AppError) : Exception()
 
 @Serializable
 private data class CatalogSupplementPageDto(

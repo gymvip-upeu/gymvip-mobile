@@ -2,6 +2,7 @@ package com.gymvip.mobile.presentation.viewmodel
 
 import com.gymvip.mobile.data.remote.api.GymVipHttpClient
 import com.gymvip.mobile.domain.repository.ConfigRepository
+import com.gymvip.mobile.domain.repository.PreferredBranch
 import com.gymvip.mobile.util.isDevelopmentBuild
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,7 +22,7 @@ data class PreferencesUiState(
     val highContrast: Boolean = false,
     val reduceMotion: Boolean = false,
     val showGuides: Boolean = true,
-    val preferredBranchName: String = "VIP Center Fit — Sede Central",
+    val preferredBranch: PreferredBranch? = null,
     val currentServer: String = GymVipHttpClient.baseUrl
 )
 
@@ -56,10 +57,8 @@ class PreferencesViewModel(
         }.launchIn(scope)
 
         scope.launch {
-            configRepository.getPreferredBranchName().collect { name ->
-                if (!name.isNullOrBlank()) {
-                    _uiState.value = _uiState.value.copy(preferredBranchName = name)
-                }
+            configRepository.getPreferredBranch().collect { branch ->
+                _uiState.value = _uiState.value.copy(preferredBranch = branch)
             }
         }
     }
