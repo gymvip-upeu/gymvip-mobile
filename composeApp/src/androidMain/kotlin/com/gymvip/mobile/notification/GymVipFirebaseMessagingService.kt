@@ -84,6 +84,7 @@ class GymVipFirebaseMessagingService : FirebaseMessagingService() {
         internal suspend fun display(context: Context, data: Map<String, String>): Boolean {
             val type = data["type"] ?: return false
             if (type == "GYMVIP_AFFILIATION_TRACKING") return displayTracking(context, data)
+            if (type == SchedulePushPolicy.TYPE) return displaySchedule(context, data)
             val affiliation = type == "GYMVIP_AFFILIATION"
             val orders = type == "GYMVIP_ORDERS"
             val promo = data["type"] == "GYMVIP_PROMO"
@@ -137,6 +138,42 @@ class GymVipFirebaseMessagingService : FirebaseMessagingService() {
                 val editor = seen.edit()
                 if (seen.all.size >= 200) editor.clear()
                 editor.putBoolean(key, true).commit()
+                true
+            } catch (_: SecurityException) { false } }
+        }
+        private suspend fun displaySchedule(context: Context, data: Map<String, String>): Boolean {
+            val account = data["accountId"] ?: return false
+            val item = data["itemId"] ?: return false
+            val tag = data["sessionTag"] ?: return false
+            if (!PushDeviceRuntime.scheduleNotificationsEnabled()) return false
+            if (!PushDeviceRuntime.owns(account, tag, SchedulePushPolicy.TYPE, item)) return false
+            PushNavigation.changed()
+            val key = "$account:$tag:$item"
+            val seen = context.getSharedPreferences("schedule_push_seen", Context.MODE_PRIVATE)
+            val manager = NotificationManagerCompat.from(context)
+            createNotificationChannel(context)
+            val intent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                action = "com.gymvip.mobile.OPEN_SCHEDULE.$key"
+                putExtra("pushAccountId", account); putExtra("pushItemId", item)
+                putExtra("pushSessionTag", tag); putExtra("pushType", SchedulePushPolicy.TYPE)
+            }
+            val pending = PendingIntent.getActivity(context, key.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(com.gymvip.mobile.R.drawable.ic_stat_notice).setContentTitle("GYM VIP")
+                .setContentText("Hay un cambio de horario. Abre el aviso para consultar el estado actual.")
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setDefaults(NotificationCompat.DEFAULT_SOUND).setContentIntent(pending).setAutoCancel(true).setOnlyAlertOnce(true).build()
+            return synchronized(PushDeviceRuntime.displayLock) { try {
+                if (!PushDeviceRuntime.matchesBinding(account, tag) || !PushDeviceRuntime.scheduleNotificationsEnabled()) return@synchronized false
+                val now = System.currentTimeMillis()
+                val editor = seen.edit()
+                val active = seen.all.filter { (_, value) -> value is Long && value > now - 25 * 60 * 60 * 1000L }
+                seen.all.keys.filterNot { it in active }.forEach { editor.remove(it) }
+                // Never erase current dedupe keys to make room. The durable inbox remains available.
+                if (key in active || active.size >= 500) return@synchronized false
+                if (!editor.putLong(key, now).commit()) return@synchronized false
+                manager.notify(key, 0, notification)
                 true
             } catch (_: SecurityException) { false } }
         }

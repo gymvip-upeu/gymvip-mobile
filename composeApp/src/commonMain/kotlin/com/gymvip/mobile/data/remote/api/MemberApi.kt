@@ -23,6 +23,52 @@ class MemberApi(
 ) {
     private val explicitBaseUrl: String? = baseUrl
     private val baseUrl: String get() = explicitBaseUrl ?: GymVipHttpClient.baseUrl
+    val snapshotOrigin: String get() = baseUrl.trimEnd('/')
+
+    suspend fun getAssignedBenefitAgenda(token: String, origin: String, page: Int): Result<AssignedBenefitAgendaDto> = GymVipHttpClient.safeApiCall {
+        val response = client.get("$origin/api/v1/loyalty/benefit-agenda/assigned?page=$page") { header("Authorization", "Bearer $token") }
+        when (response.status.value) { 200 -> response.body<AssignedBenefitAgendaDto>(); 401 -> throw AppError.Unauthorized(); 403 -> throw AppError.Forbidden("Tu cuenta no permite consultar una agenda de sede asignada."); 400 -> throw AppError.Validation("Revisa la página de agenda."); else -> throw GymVipHttpClient.parseResponseError(response) }
+    }
+    suspend fun getOwnBenefits(token: String, origin: String, page: Int, requestPage: Int): Result<OwnBenefitsDto> = GymVipHttpClient.safeApiCall {
+        val response = client.get("$origin/api/v1/member-app/loyalty-benefits?page=$page&requestPage=$requestPage") { header("Authorization", "Bearer $token") }
+        when (response.status.value) { 200 -> response.body<OwnBenefitsDto>(); 401 -> throw AppError.Unauthorized(); 403 -> throw AppError.Forbidden("Tu cuenta no permite consultar estos beneficios."); 400 -> throw AppError.Validation("Revisa la página de beneficios."); 409 -> throw AppError.Conflict("BENEFITS_CHANGED", "El catálogo o saldo requiere revisión."); else -> throw GymVipHttpClient.parseResponseError(response) }
+    }
+    suspend fun changeOwnBenefit(token: String, origin: String, command: OwnBenefitCommandDto): Result<OwnBenefitResultDto> = GymVipHttpClient.safeApiCall {
+        val response = client.post("$origin/api/v1/member-app/loyalty-benefits/commands") { header("Authorization", "Bearer $token"); contentType(ContentType.Application.Json); setBody(command) }
+        when (response.status.value) { 200 -> response.body<OwnBenefitResultDto>(); 400 -> throw AppError.Validation("Revisa la operación y la confirmación del beneficio."); 409 -> throw AppError.Conflict("BENEFITS_CHANGED", "La solicitud, cupo, saldo o revisión cambió. Actualiza beneficios."); 401 -> throw AppError.Unauthorized(); 403 -> throw AppError.Forbidden("Tu cuenta no permite esta operación de beneficio."); else -> throw GymVipHttpClient.parseResponseError(response) }
+    }
+    suspend fun getOwnLoyalty(token: String, origin: String): Result<OwnLoyaltyDto> = GymVipHttpClient.safeApiCall {
+        val response = client.get("$origin/api/v1/member-app/loyalty") { header("Authorization", "Bearer $token") }
+        if (response.status == HttpStatusCode.OK) response.body<OwnLoyaltyDto>() else throw GymVipHttpClient.parseResponseError(response)
+    }
+    suspend fun changeOwnCampaignConsent(token: String, origin: String, command: OwnCampaignConsentCommandDto): Result<OwnLoyaltyResultDto> = GymVipHttpClient.safeApiCall {
+        val response = client.post("$origin/api/v1/member-app/crm-campaign-consent") { header("Authorization", "Bearer $token"); contentType(ContentType.Application.Json); setBody(command) }
+        when (response.status.value) {
+            200 -> response.body<OwnLoyaltyResultDto>()
+            400 -> throw AppError.Validation("Revisa la confirmación de novedades.")
+            409 -> throw AppError.Conflict("CAMPAIGN_CONSENT_CHANGED", "Tu preferencia o afiliación cambió. Actualiza la consulta.")
+            401 -> throw AppError.Unauthorized()
+            403 -> throw AppError.Forbidden("Tu cuenta no permite esta preferencia.")
+            else -> throw GymVipHttpClient.parseResponseError(response)
+        }
+    }
+    suspend fun changeOwnLoyalty(token: String, origin: String, command: OwnLoyaltyCommandDto): Result<OwnLoyaltyResultDto> = GymVipHttpClient.safeApiCall {
+        val response = client.post("$origin/api/v1/member-app/loyalty/commands") { header("Authorization", "Bearer $token"); contentType(ContentType.Application.Json); setBody(command) }
+        when (response.status.value) {
+            200 -> response.body<OwnLoyaltyResultDto>()
+            400 -> throw AppError.Validation("Revisa la confirmación y el programa actual.")
+            409 -> throw AppError.Conflict("LOYALTY_CHANGED", "La inscripción o su revisión cambió. Consulta el estado actual.")
+            401 -> throw AppError.Unauthorized()
+            403 -> throw AppError.Forbidden("Tu cuenta no permite esta inscripción.")
+            else -> throw GymVipHttpClient.parseResponseError(response)
+        }
+    }
+
+    suspend fun getOwnMembershipAccess(token: String, origin: String): Result<OwnMembershipAccessDto> = GymVipHttpClient.safeApiCall {
+        val response = client.get("$origin/api/v1/member-app/membership-access") { header("Authorization", "Bearer $token") }
+        if (response.status == HttpStatusCode.OK) response.body<OwnMembershipAccessDto>()
+        else throw GymVipHttpClient.parseResponseError(response)
+    }
 
     suspend fun getAvailablePlans(): Result<List<AvailableMembershipPlanDto>> = GymVipHttpClient.safeApiCall {
         val response = client.get("$baseUrl/api/v1/member-app/plans")
@@ -236,9 +282,67 @@ class MemberApi(
             }
         }
 
-    suspend fun getInbox(archived: Boolean = false): Result<List<InboxItemDto>> = GymVipHttpClient.safeApiCall {
+    suspend fun getScheduleNotice(accountId: String, itemId: String, token: String, origin: String): Result<ScheduleNoticeDetailDto> = GymVipHttpClient.safeApiCall {
+        require(com.gymvip.mobile.domain.model.isScheduleNoticeId(itemId))
+        val safeItemId = itemId.replace(":", "%3A")
+        val response = client.get("$origin/api/v1/member-app/inbox/$safeItemId/schedule") {
+            attributes.put(GymVipHttpClient.expectedAccountId, accountId)
+            attributes.put(GymVipHttpClient.expectedAccessToken, token)
+            header("Authorization", "Bearer $token")
+        }
+        when (response.status.value) {
+            200 -> response.body<ScheduleNoticeDetailDto>()
+            401 -> throw AppError.Unauthorized()
+            403 -> throw AppError.Forbidden()
+            404 -> throw AppError.NotFound()
+            else -> throw GymVipHttpClient.parseResponseError(response)
+        }
+    }
+
+    suspend fun getScheduleInboxNotice(accountId: String, itemId: String, session: String, origin: String): Result<InboxItemDto> = GymVipHttpClient.safeApiCall {
+        require(com.gymvip.mobile.domain.model.isScheduleNoticeId(itemId))
+        val safeId = itemId.replace(":", "%3A")
+        val response = client.get("$origin/api/v1/member-app/inbox/$safeId/schedule/notice") {
+            attributes.put(GymVipHttpClient.expectedAccountId, accountId)
+            attributes.put(GymVipHttpClient.expectedAccessToken, session)
+        }
+        if (response.status != HttpStatusCode.OK) throw GymVipHttpClient.parseResponseError(response)
+        response.body<InboxItemDto>()
+    }
+
+    @kotlinx.serialization.Serializable
+    private data class ScheduleEligibility(val itemId: String, val accountId: String, val eligible: Boolean)
+    suspend fun isCurrentScheduleNotice(accountId: String, itemId: String, session: String, origin: String): Result<Boolean> = GymVipHttpClient.safeApiCall {
+        require(com.gymvip.mobile.domain.model.isScheduleNoticeId(itemId))
+        val safeId = itemId.replace(":", "%3A")
+        val response = client.get("$origin/api/v1/member-app/inbox/$safeId/schedule/push-eligibility") {
+            attributes.put(GymVipHttpClient.expectedAccountId, accountId)
+            attributes.put(GymVipHttpClient.expectedAccessToken, session)
+        }
+        if (response.status != HttpStatusCode.OK) throw GymVipHttpClient.parseResponseError(response)
+        response.body<ScheduleEligibility>().let { it.itemId == itemId && it.accountId == accountId && it.eligible }
+    }
+    @kotlinx.serialization.Serializable
+    private data class ScheduleDevice(val token: String, val platform: String = "ANDROID", val consent: Boolean)
+    suspend fun changeScheduleDevice(token: String, account: String, session: String, origin: String, unregister: Boolean = false): Result<Unit> = GymVipHttpClient.safeApiCall {
+        val suffix = if (unregister) "/unregister" else ""
+        val response = client.post("$origin/api/v1/member-app/schedule-devices$suffix") {
+            attributes.put(GymVipHttpClient.expectedAccountId, account)
+            attributes.put(GymVipHttpClient.expectedAccessToken, session)
+            contentType(ContentType.Application.Json)
+            setBody(ScheduleDevice(token, consent = !unregister))
+        }
+        if (response.status != HttpStatusCode.OK) throw GymVipHttpClient.parseResponseError(response)
+        Unit
+    }
+
+    suspend fun getInbox(archived: Boolean = false, expectedAccount: String? = null, expectedSession: String? = null, expectedOrigin: String? = null): Result<List<InboxItemDto>> = GymVipHttpClient.safeApiCall {
         val query = if (archived) "?archived=true" else ""
-        val response = client.get("$baseUrl/api/v1/member-app/inbox$query")
+        val origin = expectedOrigin ?: baseUrl
+        val response = client.get("$origin/api/v1/member-app/inbox$query") {
+            expectedAccount?.let { attributes.put(GymVipHttpClient.expectedAccountId, it) }
+            expectedSession?.let { attributes.put(GymVipHttpClient.expectedAccessToken, it) }
+        }
         if (response.status == HttpStatusCode.OK) {
             response.body<List<InboxItemDto>>()
         } else {
@@ -249,15 +353,23 @@ class MemberApi(
     /**
      * Marca un aviso como leído (POST /api/v1/member-app/inbox/{id}/read, HU-34).
      */
-    suspend fun archiveInboxItem(itemId: String): Result<Unit> = GymVipHttpClient.safeApiCall {
-        val response = client.post("$baseUrl/api/v1/member-app/inbox/$itemId/archive")
+    suspend fun archiveInboxItem(itemId: String, expectedAccount: String? = null, expectedSession: String? = null, expectedOrigin: String? = null): Result<Unit> = GymVipHttpClient.safeApiCall {
+        val origin = expectedOrigin ?: baseUrl
+        val response = client.post("$origin/api/v1/member-app/inbox/$itemId/archive") {
+            expectedAccount?.let { attributes.put(GymVipHttpClient.expectedAccountId, it) }
+            expectedSession?.let { attributes.put(GymVipHttpClient.expectedAccessToken, it) }
+        }
         if (response.status != HttpStatusCode.OK && response.status != HttpStatusCode.NoContent) {
             throw GymVipHttpClient.parseResponseError(response)
         }
     }
 
-    suspend fun markInboxAsRead(itemId: String): Result<Unit> = GymVipHttpClient.safeApiCall {
-        val response = client.post("$baseUrl/api/v1/member-app/inbox/$itemId/read")
+    suspend fun markInboxAsRead(itemId: String, expectedAccount: String? = null, expectedSession: String? = null, expectedOrigin: String? = null): Result<Unit> = GymVipHttpClient.safeApiCall {
+        val origin = expectedOrigin ?: baseUrl
+        val response = client.post("$origin/api/v1/member-app/inbox/$itemId/read") {
+            expectedAccount?.let { attributes.put(GymVipHttpClient.expectedAccountId, it) }
+            expectedSession?.let { attributes.put(GymVipHttpClient.expectedAccessToken, it) }
+        }
         if (response.status != HttpStatusCode.OK && response.status != HttpStatusCode.NoContent) {
             throw GymVipHttpClient.parseResponseError(response)
         }
@@ -323,9 +435,10 @@ class MemberApi(
     /**
      * Registra token FCM del dispositivo para avisos push (POST /api/v1/member-app/devices).
      */
-    suspend fun registerDevice(token: String, platform: String = "ANDROID", model: String = "", expectedAccount: String? = null): Result<Unit> = GymVipHttpClient.safeApiCall {
-        val response = client.post("$baseUrl/api/v1/member-app/devices") {
+    suspend fun registerDevice(token: String, platform: String = "ANDROID", model: String = "", expectedAccount: String? = null, expectedSession: String? = null, expectedOrigin: String? = null): Result<Unit> = GymVipHttpClient.safeApiCall {
+        val response = client.post("${expectedOrigin ?: baseUrl}/api/v1/member-app/devices") {
             expectedAccount?.let { attributes.put(GymVipHttpClient.expectedAccountId, it) }
+            expectedSession?.let { attributes.put(GymVipHttpClient.expectedAccessToken, it) }
             contentType(ContentType.Application.Json)
             setBody(mapOf("token" to token, "platform" to platform, "deviceModel" to model))
         }
@@ -339,9 +452,10 @@ class MemberApi(
     /**
      * Desregistra token FCM del dispositivo al cerrar sesión (POST /api/v1/member-app/devices/unregister).
      */
-    suspend fun unregisterDevice(token: String, expectedAccount: String? = null): Result<Unit> = GymVipHttpClient.safeApiCall {
-        val response = client.post("$baseUrl/api/v1/member-app/devices/unregister") {
+    suspend fun unregisterDevice(token: String, expectedAccount: String? = null, expectedSession: String? = null, expectedOrigin: String? = null): Result<Unit> = GymVipHttpClient.safeApiCall {
+        val response = client.post("${expectedOrigin ?: baseUrl}/api/v1/member-app/devices/unregister") {
             expectedAccount?.let { attributes.put(GymVipHttpClient.expectedAccountId, it) }
+            expectedSession?.let { attributes.put(GymVipHttpClient.expectedAccessToken, it) }
             contentType(ContentType.Application.Json)
             setBody(mapOf("token" to token))
         }

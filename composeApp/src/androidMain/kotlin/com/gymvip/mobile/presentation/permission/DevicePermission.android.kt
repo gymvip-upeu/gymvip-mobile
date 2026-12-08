@@ -10,6 +10,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -23,19 +24,23 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.findViewTreeLifecycleOwner
 
 @Composable
-actual fun rememberNotificationPermission(): DevicePermission = rememberAndroidPermission(
-    preferencesName = "notification_permission",
-    permissionName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        Manifest.permission.POST_NOTIFICATIONS
-    } else null,
-    isEnabled = { it.getSystemService(NotificationManager::class.java).areNotificationsEnabled() },
-    settingsIntent = { context ->
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-        } else appDetailsIntent(context)
-    }
-)
+actual fun rememberNotificationPermission(): DevicePermission {
+    val permission = rememberAndroidPermission(
+        preferencesName = "notification_permission",
+        permissionName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.POST_NOTIFICATIONS
+        } else null,
+        isEnabled = { it.getSystemService(NotificationManager::class.java).areNotificationsEnabled() },
+        settingsIntent = { context ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            } else appDetailsIntent(context)
+        }
+    )
+    LaunchedEffect(permission.status) { com.gymvip.mobile.notification.syncPushRegistration() }
+    return permission
+}
 
 @Composable
 internal actual fun rememberCameraPermission(): DevicePermission = rememberAndroidPermission(

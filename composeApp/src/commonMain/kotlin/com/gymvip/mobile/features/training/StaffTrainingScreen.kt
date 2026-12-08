@@ -20,7 +20,8 @@ import com.gymvip.mobile.domain.model.AccountCapabilities
 fun StaffTrainingScreen(
     capabilities: AccountCapabilities,
     onOpenExercises: () -> Unit,
-    onOpenClasses: () -> Unit
+    onOpenClasses: () -> Unit,
+    benefitAgendaViewModel: com.gymvip.mobile.presentation.viewmodel.BenefitAgendaViewModel? = null
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -29,6 +30,9 @@ fun StaffTrainingScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (capabilities.canViewClasses) {
             OutlinedButton(onClick = onOpenClasses, modifier = Modifier.fillMaxWidth()) { Text("Consultar clases y cupos") }
+        }
+        if (capabilities.canViewBenefitAgenda && benefitAgendaViewModel != null) {
+            com.gymvip.mobile.presentation.screen.membership.AssignedBenefitAgendaPanel(benefitAgendaViewModel)
         }
         if (capabilities.canViewExerciseLibrary) {
             OutlinedButton(onClick = onOpenExercises, modifier = Modifier.fillMaxWidth()) { Text("Consultar ejercicios y técnica") }

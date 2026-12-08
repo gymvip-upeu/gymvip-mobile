@@ -156,6 +156,7 @@ class MainActivity : FragmentActivity() {
             val type = intent.getStringExtra("pushType") ?: return@launch
             if (PushDeviceRuntime.owns(account, tag, type, item)) {
                 if (type == "GYMVIP_AFFILIATION") PushNavigation.offerAffiliation(account, item)
+                else if (type == com.gymvip.mobile.notification.SchedulePushPolicy.TYPE) PushNavigation.offerSchedule(account, item)
                 else if (type == "GYMVIP_ORDERS" && item == "ORDERS") PushNavigation.offerOrders(account)
                 else PushNavigation.offer(account, item)
             }

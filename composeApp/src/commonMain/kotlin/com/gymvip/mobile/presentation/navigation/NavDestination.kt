@@ -6,7 +6,7 @@ fun AccountCapabilities.mainTabs(): List<MainTab> = if (isClient) {
     listOf(MainTab.HOME, MainTab.MEMBERSHIP, MainTab.TRAINING, MainTab.CATALOG, MainTab.PROFILE)
 } else buildList {
     add(MainTab.HOME)
-    if (canViewClasses || canViewExerciseLibrary) add(MainTab.TRAINING)
+    if (canViewClasses || canViewExerciseLibrary || canViewBenefitAgenda) add(MainTab.TRAINING)
     if (canBrowseCatalog) add(MainTab.CATALOG)
     add(MainTab.INBOX)
     add(MainTab.PROFILE)

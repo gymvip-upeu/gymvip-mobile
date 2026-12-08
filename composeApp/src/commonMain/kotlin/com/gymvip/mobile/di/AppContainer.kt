@@ -26,6 +26,15 @@ object AppContainer : KoinComponent {
     lateinit var membershipPlansRepository: com.gymvip.mobile.data.repository.MembershipPlansRepository
         private set
 
+    lateinit var getOwnMembershipAccessUseCase: GetOwnMembershipAccessUseCase
+        private set
+    lateinit var ownLoyaltyUseCases: OwnLoyaltyUseCases
+        private set
+    lateinit var getAssignedBenefitAgendaUseCase: GetAssignedBenefitAgendaUseCase
+        private set
+    lateinit var ownBenefitsUseCases: OwnBenefitsUseCases
+        private set
+
     lateinit var supplementOrderApi: com.gymvip.mobile.data.remote.api.SupplementOrderApi
         private set
 
@@ -95,6 +104,9 @@ object AppContainer : KoinComponent {
     lateinit var getFaqsUseCase: GetFaqsUseCase
         private set
 
+    lateinit var getScheduleNoticeUseCase: GetScheduleNoticeUseCase
+        private set
+
     lateinit var getInboxUseCase: GetInboxUseCase
         private set
 
@@ -112,7 +124,14 @@ object AppContainer : KoinComponent {
         database = get<GymVipDatabase>()
         secureTokenStore = get<SecureTokenStore>()
         memberApi = get<com.gymvip.mobile.data.remote.api.MemberApi>()
+        getScheduleNoticeUseCase = GetScheduleNoticeUseCase(com.gymvip.mobile.data.repository.ScheduleNoticeRepositoryImpl(memberApi, secureTokenStore))
         membershipPlansRepository = com.gymvip.mobile.data.repository.MembershipPlansRepository(memberApi, database)
+        getOwnMembershipAccessUseCase = GetOwnMembershipAccessUseCase(
+            com.gymvip.mobile.data.repository.OwnMembershipAccessRepositoryImpl(memberApi, database, secureTokenStore)
+        )
+        ownLoyaltyUseCases = OwnLoyaltyUseCases(com.gymvip.mobile.data.repository.OwnLoyaltyRepositoryImpl(memberApi, database, secureTokenStore))
+        ownBenefitsUseCases = OwnBenefitsUseCases(com.gymvip.mobile.data.repository.OwnBenefitsRepositoryImpl(memberApi, database, secureTokenStore))
+        getAssignedBenefitAgendaUseCase = GetAssignedBenefitAgendaUseCase(com.gymvip.mobile.data.repository.BenefitAgendaRepositoryImpl(memberApi, secureTokenStore))
         supplementOrderApi = get<com.gymvip.mobile.data.remote.api.SupplementOrderApi>()
 
         authRepository = get<AuthRepository>()
