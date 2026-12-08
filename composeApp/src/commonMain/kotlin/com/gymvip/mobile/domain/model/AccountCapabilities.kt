@@ -11,6 +11,7 @@ data class AccountCapabilities(val roles: List<String>, val permissions: List<St
     val canViewClasses = isClient || (hasOperationalScope && permissions?.any {
         it in setOf("training.classes.reserve", "training.classes.roster", "training.classes.manage")
     } == true)
+    val canViewBenefitAgenda = !isClient && hasOperationalScope && normalized.any { it in setOf("ADMIN_EMPRESA", "ADMIN", "GERENTE_GENERAL", "GERENTE", "GERENTE_SEDE", "RECEPCION", "CAJERO", "ENTRENADOR", "ENTRENADOR_JEFE") } && permissions?.any { it in setOf("members.update", "training.classes.notifications") } == true
     val canReviewCommercialChanges = !isClient && normalized.any { it == "ADMIN_EMPRESA" || it == "ADMIN" }
     val canBrowseCatalog = if (isClient) true else if (permissions != null) {
         "inventory.read" in permissions || "supplements.stock.read" in permissions

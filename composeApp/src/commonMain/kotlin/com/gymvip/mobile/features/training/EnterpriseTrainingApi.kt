@@ -87,6 +87,31 @@ class EnterpriseTrainingApi(
             client.get("$baseUrl/api/v1/training/classes")
         }
 
+    internal suspend fun listClasses(session: TrainingSyncSession): Result<List<GymClassDto>> = execute {
+        client.get("${session.origin}/api/v1/training/classes") {
+            attributes.put(GymVipHttpClient.expectedAccountId, session.accountId)
+            attributes.put(GymVipHttpClient.expectedAccessToken, session.accessToken)
+        }
+    }
+
+    internal suspend fun reserveClass(classId: String, requestId: String, session: TrainingSyncSession): Result<Map<String, JsonElement>> = execute {
+        client.post("${session.origin}/api/v1/training/classes/$classId/reserve") {
+            attributes.put(GymVipHttpClient.expectedAccountId, session.accountId)
+            attributes.put(GymVipHttpClient.expectedAccessToken, session.accessToken)
+            contentType(ContentType.Application.Json)
+            setBody(ClassReservationAttempt(requestId))
+        }
+    }
+
+    internal suspend fun cancelClassReservation(classId: String, reservationId: String, session: TrainingSyncSession): Result<Map<String, JsonElement>> = execute {
+        client.post("${session.origin}/api/v1/training/classes/$classId/cancel") {
+            attributes.put(GymVipHttpClient.expectedAccountId, session.accountId)
+            attributes.put(GymVipHttpClient.expectedAccessToken, session.accessToken)
+            contentType(ContentType.Application.Json)
+            setBody(ClassReservationCancellation(reservationId))
+        }
+    }
+
     suspend fun reserveClass(classId: String): Result<Map<String, JsonElement>> =
         execute {
             client.post("$baseUrl/api/v1/training/classes/$classId/reserve")
@@ -119,6 +144,11 @@ class EnterpriseTrainingApi(
             }
         }
 }
+
+@Serializable
+private data class ClassReservationAttempt(val requestId: String)
+@Serializable
+private data class ClassReservationCancellation(val reservationId: String)
 
 internal data class TrainingReadSession(val accountId: String, val accessToken: String)
 internal data class TrainingSyncSession(val accountId: String, val accessToken: String, val origin: String)

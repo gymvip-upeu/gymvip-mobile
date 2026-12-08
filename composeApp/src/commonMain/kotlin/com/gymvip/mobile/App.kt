@@ -124,8 +124,9 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
             if (accountId == null) LocalBiometricGate.unlock()
         }
 
-        LaunchedEffect(authState.isAuthenticated, authState.authenticatedProfile?.accountId) {
-            if (authState.isAuthenticated && authState.authenticatedProfile?.roles?.any { it == "CLIENTE" || it == "SUPER_ADMIN" } == true) {
+        LaunchedEffect(authState.isAuthenticated, authState.authenticatedProfile?.accountId, authState.authenticatedProfile?.roles, com.gymvip.mobile.data.remote.api.GymVipHttpClient.baseUrl.trimEnd('/')) {
+            val roles = authState.authenticatedProfile?.roles.orEmpty()
+            if (authState.isAuthenticated && (roles.any { it == "CLIENTE" || it == "SUPER_ADMIN" } || com.gymvip.mobile.notification.SchedulePushPolicy.canRegisterStaff(roles))) {
                 syncPushRegistration()
             }
         }
@@ -137,7 +138,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
         val pendingPush by com.gymvip.mobile.notification.PushNavigation.pending.collectAsState()
         val inboxRevision by com.gymvip.mobile.notification.PushNavigation.inboxRevision.collectAsState()
         var requestedAffiliationId by remember(profileAccountId) { mutableStateOf<String?>(null) }
-        var requestedInboxItem by remember(profileAccountId) { mutableStateOf<String?>(null) }
+        var requestedInboxItem by remember(profileAccountId) { mutableStateOf<com.gymvip.mobile.notification.PushTarget?>(null) }
         val orderScope = profileAccountId?.let { OrderCheckoutScope.fromBackend(it, com.gymvip.mobile.data.remote.api.GymVipHttpClient.baseUrl) }
         var shoppingCart by remember(orderScope) { mutableStateOf(ShoppingCart()) }
         var orders by remember(orderScope) { mutableStateOf<List<SupplementOrder>>(emptyList()) }
@@ -340,9 +341,11 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                 return@LaunchedEffect
             }
             if (!authState.isAuthenticated) return@LaunchedEffect
-            val permittedRole = if (target.destination == com.gymvip.mobile.notification.PushDestination.AFFILIATIONS)
-                authState.authenticatedProfile?.roles?.contains("SUPER_ADMIN") == true
-                else authState.authenticatedProfile?.roles?.contains("CLIENTE") == true
+            val permittedRole = when (target.destination) {
+                com.gymvip.mobile.notification.PushDestination.AFFILIATIONS -> authState.authenticatedProfile?.roles?.contains("SUPER_ADMIN") == true
+                com.gymvip.mobile.notification.PushDestination.SCHEDULE_INBOX -> com.gymvip.mobile.notification.SchedulePushPolicy.allowed(authState.authenticatedProfile?.roles.orEmpty(), target.itemId)
+                else -> authState.authenticatedProfile?.roles?.contains("CLIENTE") == true
+            }
             if (target.accountId != profileAccountId || !permittedRole) {
                 com.gymvip.mobile.notification.PushNavigation.clear()
                 return@LaunchedEffect
@@ -363,7 +366,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                 refreshOrders()
                 return@LaunchedEffect
             }
-            requestedInboxItem = target.itemId
+            requestedInboxItem = target
             currentTab = MainTab.INBOX
             currentDestination = NavDestination.Main(MainTab.INBOX)
             com.gymvip.mobile.notification.PushNavigation.clear()
@@ -828,7 +831,8 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                         getPaymentHistoryUseCase = AppContainer.getPaymentHistoryUseCase,
                         accountId = accountId,
                         isStaff = isStaff,
-                        plansRepository = AppContainer.membershipPlansRepository
+                        plansRepository = AppContainer.membershipPlansRepository,
+                        getOwnMembershipAccess = AppContainer.getOwnMembershipAccessUseCase
                     )
                 }
 
@@ -836,6 +840,19 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                     CatalogViewModel(getCatalogUseCase = AppContainer.getCatalogUseCase)
                 }
 
+                val ownLoyaltyViewModel = remember(accountId, isStaff) {
+                    if (!isStaff) com.gymvip.mobile.presentation.viewmodel.OwnLoyaltyViewModel(AppContainer.ownLoyaltyUseCases, accountId) else null
+                }
+                DisposableEffect(ownLoyaltyViewModel) { onDispose { ownLoyaltyViewModel?.onCleared() } }
+                val ownBenefitsViewModel = remember(accountId, isStaff) {
+                    if (!isStaff) com.gymvip.mobile.presentation.viewmodel.OwnBenefitsViewModel(AppContainer.ownBenefitsUseCases, accountId, onChanged = { ownLoyaltyViewModel?.externalPointsChanged() }) else null
+                }
+                DisposableEffect(ownBenefitsViewModel) { onDispose { ownBenefitsViewModel?.onCleared() } }
+
+                val benefitAgendaViewModel = remember(accountId, capabilities.canViewBenefitAgenda) {
+                    if (capabilities.canViewBenefitAgenda) com.gymvip.mobile.presentation.viewmodel.BenefitAgendaViewModel(AppContainer.getAssignedBenefitAgendaUseCase, accountId) else null
+                }
+                DisposableEffect(benefitAgendaViewModel) { onDispose { benefitAgendaViewModel?.onCleared() } }
                 val favoritesViewModel = remember(accountId) {
                     FavoritesViewModel(
                         manageFavoritesUseCase = AppContainer.manageFavoritesUseCase,
@@ -844,19 +861,24 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                     )
                 }
 
-                val inboxViewModel = remember(accountId) {
+                val inboxViewModel = remember(accountId, userRoles, AppContainer.memberApi.snapshotOrigin) {
                     InboxViewModel(
                         getInboxUseCase = AppContainer.getInboxUseCase,
                         unreadCountLoader = AppContainer.memberApi::getInboxUnreadCount,
+                        scheduleNoticeLoader = AppContainer.getScheduleNoticeUseCase::notice,
                         accountId = accountId
                     )
                 }
                 DisposableEffect(inboxViewModel) {
                     onDispose { inboxViewModel.onCleared() }
                 }
+                val scheduleNoticeViewModel = remember(accountId, userRoles, AppContainer.memberApi.snapshotOrigin) {
+                    com.gymvip.mobile.presentation.viewmodel.ScheduleNoticeViewModel(AppContainer.getScheduleNoticeUseCase, accountId)
+                }
+                DisposableEffect(scheduleNoticeViewModel) { onDispose { scheduleNoticeViewModel.onCleared() } }
                 val inboxState by inboxViewModel.uiState.collectAsState()
                 LaunchedEffect(requestedInboxItem, accountId) {
-                    requestedInboxItem?.let { inboxViewModel.openFromPush(it); requestedInboxItem = null }
+                    requestedInboxItem?.let { inboxViewModel.openFromPush(it.itemId, schedule = it.destination == com.gymvip.mobile.notification.PushDestination.SCHEDULE_INBOX); requestedInboxItem = null }
                 }
                 LaunchedEffect(inboxRevision) {
                     if (inboxRevision > 0) inboxViewModel.refresh()
@@ -980,10 +1002,13 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                                 )
                                 MainTab.MEMBERSHIP -> if (!isStaff) MembershipScreen(
                                     viewModel = membershipViewModel,
-                                    userRoles = userRoles
+                                    userRoles = userRoles,
+                                    loyaltyViewModel = ownLoyaltyViewModel,
+                                    benefitsViewModel = ownBenefitsViewModel
                                 )
                                 MainTab.TRAINING -> if (isStaff) com.gymvip.mobile.features.training.StaffTrainingScreen(
                                     capabilities = capabilities,
+                                    benefitAgendaViewModel = benefitAgendaViewModel,
                                     onOpenExercises = { currentDestination = NavDestination.ExerciseCatalog },
                                     onOpenClasses = { currentDestination = NavDestination.ClassReservations }
                                 ) else TrainingExperienceScreen(
@@ -1012,7 +1037,7 @@ fun App(onDarkThemeChanged: ((Boolean) -> Unit)? = null) {
                                         mutateCart(CartMutation.Add(product.id))
                                     }
                                 )
-                                MainTab.INBOX -> InboxScreen(viewModel = inboxViewModel)
+                                MainTab.INBOX -> InboxScreen(viewModel = inboxViewModel, scheduleViewModel = scheduleNoticeViewModel)
                                 MainTab.PROFILE -> profileViewModel?.let {
                                     ProfileScreen(
                                         viewModel = it,

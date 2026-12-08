@@ -9,6 +9,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.booleanOrNull
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 /**
  * Repositorio feature-first offline-first para Sedes, Rutinas, Ejercicios,
@@ -273,9 +279,62 @@ class EnterpriseTrainingRepository(
         }
     }
 
-    suspend fun listClasses(): Result<List<GymClassDto>> = api.listClasses()
-    suspend fun reserveClass(classId: String) = api.reserveClass(classId)
-    suspend fun cancelClass(classId: String) = api.cancelClassReservation(classId)
+    private val reservationMutex = Mutex()
+    private val classUuid = Regex("[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}")
+    private fun reservationKey(session: TrainingSyncSession) = "${session.origin}:${session.accountId}"
+    private suspend fun classSession(expectedKey: String? = null): TrainingSyncSession? {
+        val account = tokenStore?.getAccountId() ?: return null
+        return captureSyncSession(account)?.takeIf { expectedKey == null || reservationKey(it) == expectedKey }
+    }
+    suspend fun classSessionKey(): String? = classSession()?.let(::reservationKey)
+
+    suspend fun listClasses(expectedSessionKey: String? = null): Result<List<GymClassDto>> {
+        val session = classSession(expectedSessionKey) ?: return Result.failure(AppError.Unauthorized("La cuenta cambió. Vuelve a abrir las clases."))
+        val result = api.listClasses(session)
+        if (!isCurrentSyncSession(session)) return Result.failure(AppError.Unauthorized("La cuenta cambió. Vuelve a abrir las clases."))
+        return result.mapCatching { items ->
+            require(items.map { it.id }.distinct().size == items.size && items.all {
+                classUuid.matches(it.id) && it.capacity > 0 && it.reservedCount in 0..it.capacity &&
+                    (it.waitingCount == null || it.waitingCount >= 0) &&
+                    (!it.reservedByMe || it.myReservationStatus in setOf("RESERVADA", "LISTA_ESPERA"))
+            }) { "No pudimos interpretar la lista de clases." }
+            items
+        }
+    }
+
+    @OptIn(ExperimentalUuidApi::class)
+    suspend fun reserveClass(classId: String, requestId: String = Uuid.random().toString(), expectedSessionKey: String? = null) = reservationMutex.withLock {
+        val session = classSession(expectedSessionKey) ?: return@withLock Result.failure(AppError.Unauthorized("La cuenta cambió. Vuelve a abrir las clases."))
+        if (!classUuid.matches(classId) || !classUuid.matches(requestId)) return@withLock Result.failure(IllegalArgumentException("Actualiza y selecciona una clase."))
+        val result = api.reserveClass(classId, requestId, session)
+        if (!isCurrentSyncSession(session)) return@withLock Result.failure(AppError.Unauthorized("La cuenta cambió. Vuelve a abrir las clases."))
+        result.mapCatching { value ->
+            val status = (value["status"] as? JsonPrimitive)?.contentOrNull
+            require((value["classId"] as? JsonPrimitive)?.contentOrNull == classId &&
+                (value["reservationId"] as? JsonPrimitive)?.contentOrNull?.let(classUuid::matches) == true &&
+                status in setOf("RESERVADA", "LISTA_ESPERA", "CANCELADA") &&
+                (status != "LISTA_ESPERA" || ((value["waitlistPosition"] as? JsonPrimitive)?.intOrNull ?: 0) > 0)) {
+                "No pudimos confirmar la reserva. Actualiza antes de repetirla."
+            }
+            value
+        }
+    }
+
+    suspend fun cancelClass(classId: String, reservationId: String? = null, expectedSessionKey: String? = null) = reservationMutex.withLock {
+        val session = classSession(expectedSessionKey) ?: return@withLock Result.failure(AppError.Unauthorized("La cuenta cambió. Vuelve a abrir las clases."))
+        if (!classUuid.matches(classId) || reservationId == null || !classUuid.matches(reservationId)) {
+            return@withLock Result.failure(IllegalArgumentException("Actualiza las clases para identificar la reserva que deseas cancelar."))
+        }
+        val result = api.cancelClassReservation(classId, reservationId, session)
+        if (!isCurrentSyncSession(session)) return@withLock Result.failure(AppError.Unauthorized("La cuenta cambió. Vuelve a abrir las clases."))
+        result.mapCatching { value ->
+            require((value["classId"] as? JsonPrimitive)?.contentOrNull == classId &&
+                (value["cancelled"] as? JsonPrimitive)?.booleanOrNull == true) {
+                "No pudimos confirmar la cancelación. Actualiza antes de repetirla."
+            }
+            value
+        }
+    }
 
     suspend fun syncShowGuidesToServer(showGuides: Boolean) {
         runCatching {

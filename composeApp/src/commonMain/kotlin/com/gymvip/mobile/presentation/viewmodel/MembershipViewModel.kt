@@ -29,7 +29,10 @@ data class MembershipUiState(
     val plansLoading: Boolean = false,
     val plans: List<com.gymvip.mobile.data.remote.dto.AvailableMembershipPlanDto> = emptyList(),
     val plansCached: Boolean = false,
-    val plansError: String? = null
+    val plansError: String? = null,
+    val access: com.gymvip.mobile.domain.model.OwnMembershipAccess? = null,
+    val accessLoading: Boolean = false,
+    val accessError: String? = null
 )
 
 class MembershipViewModel(
@@ -38,7 +41,8 @@ class MembershipViewModel(
     private val accountId: String,
     private val isStaff: Boolean = false,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
-    private val plansRepository: com.gymvip.mobile.data.repository.MembershipPlansRepository? = null
+    private val plansRepository: com.gymvip.mobile.data.repository.MembershipPlansRepository? = null,
+    private val getOwnMembershipAccess: com.gymvip.mobile.domain.usecase.GetOwnMembershipAccessUseCase? = null
 ) {
     private val _uiState = MutableStateFlow(MembershipUiState())
     val uiState: StateFlow<MembershipUiState> = _uiState.asStateFlow()
@@ -89,6 +93,7 @@ class MembershipViewModel(
             _uiState.value = _uiState.value.copy(isLoading = false, isOffline = false, errorMessage = null)
             return
         }
+        refreshAccess()
         scope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
             val memResult = getMembershipSummaryUseCase.refresh(accountId)
@@ -116,6 +121,21 @@ class MembershipViewModel(
                     errorMessage = null
                 )
             }
+        }
+    }
+
+    fun refreshAccess() {
+        val load = getOwnMembershipAccess ?: return
+        if (isStaff || _uiState.value.accessLoading) return
+        _uiState.value = _uiState.value.copy(accessLoading = true, accessError = null)
+        scope.launch {
+            val result = load(accountId)
+            _uiState.value = _uiState.value.copy(accessLoading = false, access = result.getOrNull(),
+                accessError = if (result.isSuccess) null else when (result.exceptionOrNull()) {
+                    is AppError.Unauthorized -> "Tu sesión venció. Vuelve a ingresar para consultar modalidades."
+                    is AppError.Forbidden -> "Tu cuenta no permite consultar estas modalidades."
+                    else -> "No pudimos consultar modalidades y sesiones. Reintenta la consulta."
+                })
         }
     }
 

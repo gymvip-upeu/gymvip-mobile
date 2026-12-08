@@ -58,9 +58,15 @@ import com.gymvip.mobile.presentation.viewmodel.MembershipViewModel
 @Composable
 fun MembershipScreen(
     viewModel: MembershipViewModel,
-    userRoles: List<String> = emptyList()
+    userRoles: List<String> = emptyList(),
+    loyaltyViewModel: com.gymvip.mobile.presentation.viewmodel.OwnLoyaltyViewModel? = null,
+    benefitsViewModel: com.gymvip.mobile.presentation.viewmodel.OwnBenefitsViewModel? = null
 ) {
     val state by viewModel.uiState.collectAsState()
+    val loyalty = loyaltyViewModel?.uiState?.collectAsState()?.value
+    val benefits = benefitsViewModel?.uiState?.collectAsState()?.value
+    androidx.compose.runtime.LaunchedEffect(loyaltyViewModel) { loyaltyViewModel?.loadOnce() }
+    androidx.compose.runtime.LaunchedEffect(benefitsViewModel) { benefitsViewModel?.loadOnce() }
     val isStaff = userRoles.any { it.equals("ADMIN", ignoreCase = true) || it.equals("RECEPCION", ignoreCase = true) || it.equals("GERENTE", ignoreCase = true) }
 
     if (state.plansVisible && !isStaff) {
@@ -104,9 +110,9 @@ fun MembershipScreen(
             )
         }
 
-        if (state.isLoading && state.membership == null && state.payments.isEmpty()) {
+        if (state.isLoading && state.membership == null && state.payments.isEmpty() && state.access == null && loyalty?.data == null && benefits?.data == null) {
             LoadingView("Consultando datos de membresía...")
-        } else if (state.errorMessage != null && state.membership == null && !isStaff) {
+        } else if (state.errorMessage != null && state.membership == null && state.access == null && loyaltyViewModel == null && benefitsViewModel == null && !isStaff) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -150,7 +156,10 @@ fun MembershipScreen(
                     isStaff = isStaff,
                     userRoles = userRoles,
                     onShowPlans = viewModel::showPlans,
-                    onOpenPayments = { viewModel.setSubTab(1) }
+                    onOpenPayments = { viewModel.setSubTab(1) },
+                    onRefreshAccess = viewModel::refreshAccess,
+                    loyaltyViewModel = loyaltyViewModel,
+                    benefitsViewModel = benefitsViewModel
                 )
                 1 -> PaymentHistoryTab(
                     state = state,
@@ -167,7 +176,10 @@ private fun MembershipDetailTab(
     isStaff: Boolean,
     userRoles: List<String>,
     onShowPlans: () -> Unit,
-    onOpenPayments: () -> Unit
+    onOpenPayments: () -> Unit,
+    onRefreshAccess: () -> Unit,
+    loyaltyViewModel: com.gymvip.mobile.presentation.viewmodel.OwnLoyaltyViewModel?,
+    benefitsViewModel: com.gymvip.mobile.presentation.viewmodel.OwnBenefitsViewModel?
 ) {
     Column(
         modifier = Modifier
@@ -208,8 +220,20 @@ private fun MembershipDetailTab(
                         Text("Ver planes y precios disponibles")
                     }
                 }
-            } else {
+            } else if (mem?.status == MembershipStatus.SIN_MEMBRESIA && state.access?.periods?.any { it.eligibleToday } != true) {
                 NoActiveMembershipCard(onShowPlans = onShowPlans)
+            } else if (mem == null) {
+                Text("No se pudo consultar la vigencia. Las otras consultas disponibles se muestran por separado.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.height(20.dp))
+            OwnMembershipAccessCard(state, onRefreshAccess)
+            if (loyaltyViewModel != null) {
+                Spacer(Modifier.height(24.dp))
+                OwnLoyaltyPanel(loyaltyViewModel)
+            }
+            if (benefitsViewModel != null) {
+                Spacer(Modifier.height(24.dp))
+                OwnBenefitsPanel(benefitsViewModel)
             }
         }
 

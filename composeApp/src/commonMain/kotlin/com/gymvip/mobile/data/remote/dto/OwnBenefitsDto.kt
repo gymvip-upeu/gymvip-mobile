@@ -1,0 +1,9 @@
+package com.gymvip.mobile.data.remote.dto
+
+import kotlinx.serialization.Serializable
+@Serializable data class BenefitPreferencesDto(val categories: List<String>, val sortOrder: String, val onlyAffordable: Boolean, val revision: Int)
+@Serializable data class OwnBenefitDto(val id: String, val code: String, val title: String, val terms: String, val category: String, val pointsCost: Int, val capacity: Int, val remaining: Int, val minimumTier: String, val expiresOn: String, val status: String, val revision: Int, val canRequest: Boolean, val eligibility: String)
+@Serializable data class OwnBenefitRequestDto(val id: String, val code: String, val benefitId: String, val title: String, val terms: String, val expiresOn: String, val pointsCost: Int, val status: String, val revision: Int, val branchName: String, val canCancel: Boolean, val canFulfil: Boolean, val appointment: BenefitAppointmentDto? = null)
+@Serializable data class OwnBenefitsDto(val accountId: String, val clientId: String, val organizationId: String, val branchId: String, val branchName: String, val generatedAt: String, val today: String, val enrolled: Boolean, val pointsBalance: Int, val balanceRevision: Int, val preferences: BenefitPreferencesDto, val items: List<OwnBenefitDto>, val page: Int, val hasNext: Boolean, val requests: List<OwnBenefitRequestDto>, val requestPage: Int, val hasMoreRequests: Boolean)
+@Serializable data class OwnBenefitCommandDto(val requestId: String, val action: String, val entityId: String? = null, val expectedRevision: Int, val expectedBalanceRevision: Int? = null, val categories: List<String>? = null, val sortOrder: String? = null, val onlyAffordable: Boolean? = null, val expectedClientId: String, val expectedOrganizationId: String, val expectedBranchId: String, val confirmed: Boolean)
+@Serializable data class OwnBenefitResultDto(val requestId: String, val entityId: String, val revision: Int, val balanceRevision: Int? = null)

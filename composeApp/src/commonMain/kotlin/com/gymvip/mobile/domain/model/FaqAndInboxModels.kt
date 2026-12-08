@@ -13,7 +13,8 @@ enum class InboxCategory {
     VENCIMIENTO,
     COMUNICADO,
     PROMOCION,
-    RESERVA
+    RESERVA,
+    HORARIO
 }
 
 data class InboxItem(

@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -25,6 +27,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
@@ -34,6 +37,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +50,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gymvip.mobile.domain.model.InboxCategory
 import com.gymvip.mobile.domain.model.InboxItem
+import com.gymvip.mobile.domain.model.isScheduleNotice
+import com.gymvip.mobile.presentation.viewmodel.ScheduleNoticeViewModel
+import com.gymvip.mobile.presentation.viewmodel.ScheduleNoticeUiState
 import com.gymvip.mobile.presentation.component.ContextualHelpCard
 import com.gymvip.mobile.presentation.component.EmptyView
 import com.gymvip.mobile.presentation.component.ErrorRetryView
@@ -61,21 +68,32 @@ import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import com.gymvip.mobile.presentation.theme.accentForeground
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun InboxScreen(viewModel: InboxViewModel) {
+fun InboxScreen(viewModel: InboxViewModel, scheduleViewModel: ScheduleNoticeViewModel? = null) {
     val state by viewModel.uiState.collectAsState()
     val notifications = rememberNotificationPermission()
     var archived by remember(viewModel) { mutableStateOf(false) }
     var unreadOnly by remember(viewModel) { mutableStateOf(false) }
+    var scheduleOnly by remember(viewModel) { mutableStateOf(false) }
     var selectedId by remember(viewModel) { mutableStateOf<String?>(null) }
-    LaunchedEffect(state.openedItemId) {
-        state.openedItemId?.let { archived = false; selectedId = it }
+    LaunchedEffect(state.openedItemId, state.pushItemLoading, state.pushItemId) {
+        if (state.pushIsSchedule && state.pushItemLoading) selectedId = null
+        else state.openedItemId?.let { archived = state.pushItem?.archived == true; selectedId = it }
     }
-    val visibleItems = when {
+    val sourceItems = if (archived) state.archivedItems else state.items
+    val selectedItem = state.pushItem?.takeIf { it.id == selectedId } ?: sourceItems.firstOrNull { it.id == selectedId }
+    val scheduleState = scheduleViewModel?.uiState?.collectAsState()?.value ?: ScheduleNoticeUiState()
+    DisposableEffect(scheduleViewModel) { onDispose { scheduleViewModel?.close() } }
+    LaunchedEffect(selectedItem?.id, selectedItem?.isScheduleNotice, scheduleViewModel) {
+        if (selectedItem?.isScheduleNotice == true) scheduleViewModel?.open(selectedItem.id)
+        else scheduleViewModel?.close()
+    }
+    val visibleItems = (when {
         archived -> state.archivedItems
         unreadOnly -> state.items.filterNot { it.isRead }
         else -> state.items
-    }
+    }).filter { !scheduleOnly || it.isScheduleNotice }
 
     when {
         !archived && state.isLoading && state.items.isEmpty() -> LoadingView("Cargando avisos…")
@@ -115,6 +133,12 @@ fun InboxScreen(viewModel: InboxViewModel) {
                     TextButton(onClick = viewModel::refresh, enabled = !state.isLoading) { Text("Reintentar") }
                 }
             }
+            if (state.pushItemLoading) item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    Text("Abriendo el aviso de horario autorizado…", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
@@ -129,7 +153,7 @@ fun InboxScreen(viewModel: InboxViewModel) {
                     TextButton(onClick = if (archived) viewModel::loadArchived else viewModel::refresh, enabled = !state.isLoading && !state.archivedLoading) {
                         Text(if (state.isLoading || state.archivedLoading) "Actualizando…" else "Actualizar avisos", color = MaterialTheme.colorScheme.accentForeground)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         FilterChip(
                             selected = !unreadOnly && !archived,
                             onClick = { unreadOnly = false; archived = false },
@@ -145,6 +169,7 @@ fun InboxScreen(viewModel: InboxViewModel) {
                             onClick = { archived = true; viewModel.loadArchived() },
                             label = { Text("Archivados") }
                         )
+                        FilterChip(selected = scheduleOnly, onClick = { scheduleOnly = !scheduleOnly }, label = { Text("Solo horarios") })
                     }
                 }
             }
@@ -175,8 +200,8 @@ fun InboxScreen(viewModel: InboxViewModel) {
             if (visibleItems.isEmpty() && !state.archivedLoading && (!archived || state.archivedError == null)) {
                 item {
                     EmptyView(
-                        title = if (archived) "Todavía no hay avisos archivados" else if (unreadOnly) "Sin avisos sin leer" else "Todavía no hay avisos",
-                        message = if (unreadOnly) "Puedes consultar los anteriores en Todos." else
+                        title = if (scheduleOnly) "Sin avisos de horario en esta vista" else if (archived) "Todavía no hay avisos archivados" else if (unreadOnly) "Sin avisos sin leer" else "Todavía no hay avisos",
+                        message = if (scheduleOnly) "Desactiva Solo horarios para consultar los demás avisos. El filtro también se aplica a los archivados." else if (unreadOnly) "Puedes consultar los anteriores en Todos." else
                             "Los comunicados y recordatorios del gimnasio aparecerán aquí."
                     )
                 }
@@ -189,12 +214,15 @@ fun InboxScreen(viewModel: InboxViewModel) {
         }
     }
 
-    visibleItems.firstOrNull { it.id == selectedId }?.let { item ->
+    selectedItem?.let { item ->
         InboxDetail(
-            item, state.readingId == item.id, state.readErrorMessage, state.archiving,
+            item, state.readingId == item.id, state.readErrorMessage.takeIf { state.actionItemId == item.id }, state.archiving,
             onMarkRead = { viewModel.markAsRead(item.id) },
             onArchive = { viewModel.archive(item.id) },
-            onClose = { selectedId = null; viewModel.dismissPush() }
+            onClose = { selectedId = null; scheduleViewModel?.close(); viewModel.dismissPush() },
+            scheduleState = scheduleState.takeIf { it.itemId == item.id } ?: ScheduleNoticeUiState(),
+            onScheduleRetry = if (scheduleViewModel != null) ({ scheduleViewModel.open(item.id) }) else null,
+            otherReading = state.readingId != null && state.readingId != item.id
         )
     }
 }
@@ -215,7 +243,7 @@ private fun InboxCard(item: InboxItem, onOpen: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.Top
         ) {
-            InboxCategoryIcon(item.category)
+            InboxCategoryIcon(if (item.isScheduleNotice) InboxCategory.HORARIO else item.category)
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -255,7 +283,8 @@ private fun InboxCard(item: InboxItem, onOpen: () -> Unit) {
 @Composable
 private fun InboxDetail(
     item: InboxItem, reading: Boolean, readErrorMessage: String?, archiving: Boolean,
-    onMarkRead: () -> Unit, onArchive: () -> Unit, onClose: () -> Unit
+    onMarkRead: () -> Unit, onArchive: () -> Unit, onClose: () -> Unit,
+    scheduleState: ScheduleNoticeUiState, onScheduleRetry: (() -> Unit)?, otherReading: Boolean
 ) {
     ModalBottomSheet(onDismissRequest = onClose) {
         Column(
@@ -263,7 +292,7 @@ private fun InboxDetail(
                 .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            InboxCategoryIcon(item.category)
+            InboxCategoryIcon(if (item.isScheduleNotice) InboxCategory.HORARIO else item.category)
             InboxMetadata(item)
             Text(
                 text = item.title,
@@ -275,6 +304,10 @@ private fun InboxDetail(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyLarge
             )
+            if (item.isScheduleNotice) {
+                if (onScheduleRetry != null) ScheduleNoticeContent(scheduleState, onScheduleRetry)
+                else Text("Mensaje histórico. Consulta al gimnasio para confirmar el horario actual.")
+            }
             if (readErrorMessage != null) {
                 Text(readErrorMessage, color = MaterialTheme.colorScheme.error)
             }
@@ -288,8 +321,8 @@ private fun InboxDetail(
                     }
                 }
             } else {
-                Button(onClick = onMarkRead, enabled = !reading, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (reading) "Confirmando lectura…" else "Marcar como leído")
+                Button(onClick = onMarkRead, enabled = !reading && !otherReading, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (reading) "Confirmando lectura…" else if (otherReading) "Espera la lectura pendiente" else "Marcar como leído")
                 }
             }
             TextButton(onClick = onClose, modifier = Modifier.align(Alignment.End)) {
@@ -303,7 +336,7 @@ private fun InboxDetail(
 private fun InboxMetadata(item: InboxItem) {
     val date = remember(item.createdAt) { inboxDate(item.createdAt) }
     Text(
-        text = listOfNotNull(item.category.label, date).joinToString(" · "),
+        text = listOfNotNull(if (item.isScheduleNotice) InboxCategory.HORARIO.label else item.category.label, date).joinToString(" · "),
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -312,7 +345,7 @@ private fun InboxMetadata(item: InboxItem) {
 @Composable
 private fun InboxCategoryIcon(category: InboxCategory) {
     val icon = when (category) {
-        InboxCategory.RESERVA, InboxCategory.RECORDATORIO -> Icons.Outlined.Event
+        InboxCategory.RESERVA, InboxCategory.RECORDATORIO, InboxCategory.HORARIO -> Icons.Outlined.Event
         InboxCategory.VENCIMIENTO -> Icons.Outlined.Notifications
         InboxCategory.COMUNICADO -> Icons.Outlined.Campaign
         InboxCategory.PROMOCION -> Icons.Outlined.LocalOffer
@@ -331,6 +364,7 @@ private fun InboxCategoryIcon(category: InboxCategory) {
 private val InboxCategory.label: String
     get() = when (this) {
         InboxCategory.RESERVA -> "Reserva"
+        InboxCategory.HORARIO -> "Cambio de horario"
         InboxCategory.RECORDATORIO -> "Recordatorio"
         InboxCategory.VENCIMIENTO -> "Vencimiento"
         InboxCategory.COMUNICADO -> "Comunicado"

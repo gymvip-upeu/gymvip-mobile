@@ -127,7 +127,11 @@ data class GymClassDto(
     val reservedCount: Int = 0,
     val reservedByMe: Boolean = false,
     val myReservationStatus: String? = null,
-    val status: String? = null
+    val status: String? = null,
+    val waitingCount: Int? = null,
+    val myWaitlistPosition: Int? = null,
+    val myReservationId: String? = null,
+    val spaceName: String? = null
 )
 
 @Serializable

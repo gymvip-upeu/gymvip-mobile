@@ -42,7 +42,7 @@ fun appModules(
         single<CatalogRepository> { CatalogRepositoryImpl(get(), get(), get()) }
         single<FavoriteRepository> { FavoriteRepositoryImpl(get(), get(), get(), get()) }
         single<FaqRepository> { FaqRepositoryImpl(get(), get()) }
-        single<InboxRepository> { InboxRepositoryImpl(get(), get()) }
+        single<InboxRepository> { InboxRepositoryImpl(get(), get(), get()) }
         single<GymServiceRepository> { GymServiceRepositoryImpl(get(), get()) }
         single<LegalConsentRepository> { LegalConsentRepositoryImpl(get(), get()) }
         single<ConfigRepository> { ConfigRepositoryImpl(get()) }
