@@ -62,8 +62,93 @@ El corte de portabilidad conecta explícitamente iosMain a ambos targets y conse
 
 Este README corresponde a `Desarrollo-de-gym-multiempresa`. Los cambios se revisan por PR hacia `develop`. Para una entrega, consulta CI del mismo SHA y evidencia del entorno. En el espacio de trabajo integrado, `../documentos/` contiene las reglas, API, arquitectura, pruebas e historial.
 
+## Fase 2 · Reservas y espera en implementación
+
+El corte local muestra posición/cantidad en espera, espacio de clase y confirmación antes de reservar o cancelar. Usa identificador de intento y reserva concreta, valida el estado recibido sin asumir éxito y exige actualizar después de un resultado incierto. Las peticiones capturan cuenta/token/origen y rechazan una sesión reemplazada; no se encolan reservas offline. Un fallo conserva la última consulta identificada como tal y bloquea cambios hasta actualizar.
+
+Requiere el contrato de reservas V71. Pruebas, compilaciones, revisión y CI están NO EJECUTADOS por instrucción del propietario de dejarlos al final. No hay APK nueva de este corte: APK20 y sus evidencias anteriores corresponden al código publicado. No se activan cobros reales ni se crean recursos cloud.
+
 ## Entrega de fase 0
 
 Versión Android 1.1.18, build 20. La compilación release local aprobó y fija el origen Azure del piloto; Firebase está habilitado. La firma se comprueba con apksigner (v2/v3), y la publicación debe registrar tamaño, SHA-256, certificado y origen del artefacto. No contiene medios de ejercicios de terceros sin licencia ni activa cobros reales.
 
 El código base f666af8 aprobó 242 pruebas locales de escritorio y CI Android/escritorio 47818686592; el framework iOS aprobó 47818686846. Este último es un framework de simulador, no una aplicación iOS firmada: siguen pendientes proyecto Xcode, Keychain, cámara/APNs y dispositivo. El PR #16 conserva la revisión y el CI del corte de entrega por separado. El build Android no acredita entrega push ni pruebas físicas de reconexión.
+
+## Fase 5 · Modalidades y sesiones propias (local)
+
+Membresía añade consulta propia de planes individuales, familiares/beneficiario, estudiantiles y por sesiones. El servidor decide la elegibilidad; la app muestra saldo y fechas exclusivas sin asignar cobertura a terceros. El titular ve número de plazas, sin nombres/evidencias de familiares.
+
+Clean/MVVM: OwnMembershipAccess y puerto/caso de uso en domain; DTO, mapper, Ktor y repositorio SQLDelight en data; AppContainer compone; MembershipViewModel y tarjeta Material3 presentan carga/error/actualización separados. La instantánea cacheada se vincula a cuenta/origen/sede/fecha, se identifica sin conexión y no autoriza ingreso o consumo. 401/403 no se ocultan con cache; se comprueba sesión/token/origen antes/después de red y almacenamiento.
+
+Código NO VALIDADO en Desarrollo-de-gym-multiempresa. Pruebas Android/escritorio/iOS, UI, build/firma/APK/CI y publicación al final; no se generó otra APK en este corte. Sin dependencias nuevas o secretos persistidos en cache. iOS firmado y recorrido físico requieren su entorno/credenciales; Windows no los acredita.
+
+## Fidelización propia · Clean/MVVM local
+
+Membresía incorpora OwnLoyaltyPanel/ViewModel: puntos/nivel/historial e inscripción/retiro voluntarios, separados del marketing y sin borrar saldo. Domain modelo/puerto/casos de uso; data API/DTO/mapper/repositorio; DI existente y UI Material3. Socio exclusivo, sin ajustar puntos ni convertirlos en dinero.
+
+SQLDelight conserva snapshot cuenta/origen/sede/fecha visible de inmediato solo lectura;401/403 sin fallback. Comando con conexión/confirmación/revisión/UUID y expectativas cliente/empresa/sede contra pantallas anteriores a traslado. Intento incierto conserva cuerpo original y bloquea otro; recuperación no cambia ámbito. Tokens en SecureTokenStore, fuera de caché. NO VALIDADO, requiere V79/API propia; JVM/cache/contratos/nativo/build/firma/CI al cierre. Sin APK/enlace nuevos. iOS firmado requiere Mac/Xcode/cuenta. Plan: ../documentos/GYM-VIP-V7/PLAN_CRM_FIDELIZACION_MOVIL.md.
+
+## Progreso y novedades consentidas · código local
+
+Fidelización muestra tramo a Oro500/BlackVIP2000 sobre acumulado histórico, separado de saldo, con texto/barra accesibles y advertencia de discrepancia; no premios o descuentos inventados. Novedades de sede IN_APP con consentimiento propio defaultfalse, separado de puntos/correo/WhatsApp/push. Aceptar/retirar requiere red/confirmación/contexto/revisión; un intento incierto conserva identidad/cuerpo y bloquea otro cambio del panel.
+
+Clean/MVVM y DTO/mapper/repositorio existentes ampliados; caché por cuenta/origen/sede/fecha solo lectura, campañas caducadas filtradas y contenido guardado identificado. No confirma revocaciones remotas sin conexión. Política de consentimiento por sede: traslado no la arrastra. Requiere V80/API; NO VALIDADO, JVM/nativo/build/firma/CI al cierre y sin APK nueva. Plan: ../documentos/GYM-VIP-V7/PLAN_CAMPANAS_PROGRESO.md.
+
+## Personalización y beneficios · Clean/MVVM local
+
+Membresía incorpora OwnBenefitsPanel/ViewModel, modelos/puerto/casos de uso, API/DTO/mapper/repositorio y composición existente. Preferencias guardadas por sede (categorías, orden y filtro de canjeables), sin duplicar tema/guías/sede o consentimientos. Catálogo20 e historial30 con páginas independientes; condiciones, cupos, puntos, estado y sede original visibles.
+
+Solicitar requiere red/confirmación/inscripción/saldo/nivel/cupo; reserva puntos, no acredita servicio. Cancelar pendiente reintegra una vez, sin aumentar acumulado/nivel. Cumplimiento lo declara personal autorizado en la web. Caché de cuenta/origen/sede/fecha solo lectura, sin tokens o nombres personales;401/403 sin fallback. Pendiente conserva cuerpo/contexto y admite recuperación conocida tras traslado dentro de empresa; no comparte puntos interempresa. No dinero, inventario/CPE/agenda/envíos automáticos. V81/código NO VALIDADO, pruebas/nativo/build/firma/CI al cierre y sin APK nueva. Plan: ../documentos/GYM-VIP-V7/PLAN_BENEFICIOS_PERSONALIZACION.md.
+
+### Citas propias y agenda asignada · local, NO VALIDADO
+
+Clean/MVVM: BenefitAgenda modelos/DTO/mapper/repositorio/caso de uso/ViewModel/Compose. Socio ve cita/responsable/horario Lima/estado en historial propio de beneficios, conservado en snapshot V81 identificado y compatible con snapshots anteriores. Personal operativo/entrenador autorizado consulta solo sus citas asignadas en Entrenamiento con conexión, sin caché persistente ni poderes nuevos de puntos. Ktor captura cuenta/token/origen/roles y descarta respuesta de otra sesión; API verifica rol y sede actuales. Bandeja existente agrega avisos internos y su contador autorizado supera el límite de vista previa. No evidencia nueva de FCM o entrega externa. Pruebas/build/CI/firma/APK y migración V82 pendientes de cierre; distribución instalada anterior no contiene estos cambios. Plan central: documentos/GYM-VIP-V7/PLAN_AVISOS_AGENDA_BENEFICIOS.md.
+
+### Agenda con clases y turnos · incremento local NO VALIDADO
+
+Reservas de clases y promoción de espera usan los controles comunes de disponibilidad del backend: turno real del entrenador y ausencia de cruces con citas/reservas confirmadas. No contrato de reserva paralelo en móvil. El panel de agenda asignada aclara este control; snapshots propios conservan aviso de solo lectura y no acreditan disponibilidad presente. No nuevas dependencias, permisos de móvil o envíos externos. Sin pruebas/Ktor/Compose/build/firma/APK/publicación nueva; requiere backend V83 y campaña final en documentos/GYM-VIP-V7/PLAN_INTEGRACION_HORARIOS.md.
+
+
+### Compatibilidad con cambios de horario V84 · pendiente de validar
+
+El backend local reprograma clase conservando reservas/espera y registra avisos versionados en la bandeja existente; cancela/edita turnos sin desplazar citas. Móvil mantiene contratos de lectura/reserva/agenda, consulta fecha vigente por red y distingue snapshot informativo offline. No se añadieron acciones nativas de reprogramación o administración de turnos, ni se compiló/distribuyó una APK nueva. Compatibilidad Ktor/Compose, avisos/caché y builds se verificarán al cierre con V84; NO EJECUTADO. Plan central documentos/GYM-VIP-V7/PLAN_CAMBIOS_HORARIOS.md. Sin proveedores/cobros reales/recursos nuevos.
+
+
+### Avisos de cambios de horario · Clean/MVVM local NO VALIDADO
+
+Bandeja incorpora categoría/icono Cambio de horario y filtro Solo horarios combinado con Todos/Sin leer/Archivados. Detalle conserva mensaje histórico y consulta por red ventanas anterior/anunciada/actual, sede y estado de reserva/turno; advierte nueva revisión/cancelación y espera sin cupo. Abrir no marca leído ni acepta cambio/asistencia. Carga/error/reintento de detalle independientes; cerrar/otro aviso/salir de Bandeja cancelan consulta y vacían estado.
+
+Dominio ScheduleNoticeDetail/Window/Repository/GetScheduleNoticeUseCase, data DTO/mapper/MemberApi/ScheduleNoticeRepositoryImpl, presentación ViewModel/Compose y composición AppContainer. Captura cuenta/token/roles/origen y verifica identidad/revisiones/ventanas; detalle vigente no se persiste ni usa fallback401/403. Cache SQLDelight previa conserva mensaje/categoría histórica, sin migración nueva. Depende de backend V84/API de detalle; compatibilidad API anterior404 conserva lectura histórica. No nuevas alertas nativas o entrega FCM acreditada. Pruebas/Ktor/Compose/build/firma/CI/publicación/APK NO EJECUTADOS, al cierre. Plan central documentos/GYM-VIP-V7/PLAN_AVISOS_HORARIOS_MOVIL.md; rama Desarrollo-de-gym-multiempresa y sin cobros reales/recursos nuevos.
+
+
+### Push de cambios de horario Android · local NO VALIDADO
+
+SchedulePushPolicy + MemberApi validan data-only GYMVIP_SCHEDULE antes de display/tap, fijados a cuenta/token/roles/origen y consulta no-store de elegibilidad. Registro propio de personal reconoce alias operativos sin ampliar permisos; socios conservan consentimiento/registro existentes. Sincroniza login/roles/origen, red y permiso nativo, limpia binding en logout/rotación. Preferencias antiguas sin origen deben registrar de nuevo. SCHEDULE_INBOX abre el aviso exacto y detalle horario anterior/actual sin autolectura o aceptación.
+
+Alerta genérica en canal operativo con permiso/sonido del sistema; ledger separado de hasta500 claves25h, sin vaciar vigentes para aceptar más. Sin red/API compatible para verificar, no se muestra/abre desde señal push; bandeja manual/histórica conservada. Persistir dedupe antes de notify puede dejar una alerta sin mostrarse ante fallo nativo, sin borrar el aviso duradero; no entrega exactamente una vez. iOS/APNs/firma y FCM real sin evidencia nueva. Depende de backend V85, no permisos/librerías nuevas. Pruebas/Ktor/Android/build/CI/firma/publicación/APK NO EJECUTADOS, al cierre. Plan central documentos/GYM-VIP-V7/PLAN_PUSH_HORARIOS_MOVIL.md; Desarrollo-de-gym-multiempresa, sin recursos/cobros reales nuevos.
+
+
+### Apertura puntual desde push · Clean/MVVM local NO VALIDADO
+
+SCHEDULE_INBOX llega tipado a InboxViewModel y carga el aviso propio por ID mediante puerto/caso de uso/MemberApi/mapper/repositorio, aunque quede fuera de los100 recientes. Cuenta/aviso/categoría y sesión/origen/roles se validan; no se autoriza por caché ni se persiste el puntual o añade fila al listado. Estado/carga/error/reintento separados de vista previa/contador y detalle horario; cerrar/cambiar target descarta respuesta tardía. Read/archive usan cuenta esperada y ACK, errores por aviso y sin doble clic de lectura; archivar descarta el puntual, abrir no marca leído. Refresh coalescido no repite a escondidas una apertura fallida. API anterior404 mantiene error recuperable. Pruebas/Ktor/Compose/Android/build/CI/firma/publicación/APK/FCM real NO EJECUTADOS al cierre. Plan central documentos/GYM-VIP-V7/PLAN_PUSH_HORARIOS_MOVIL.md; no infraestructura o cobros reales nuevos.
+
+
+## Estado V7 · 08/12/2026
+
+Kotlin Multiplatform/Compose, Clean+MVVM, JWT seguro y caché local. Inbox captura cuenta/token/roles/origen y revalida tras cuerpo/ACK antes de SQLite.255 pruebas JVM aprobadas; Android Debug/Release en ejecución, iOS/dispositivo/FCM real pendientes. APK publicada1.1.18 build20 conserva código anterior, firma v2/v3 y origen Azure verificados; no contiene cambios locales V7.
+
+Trabajo en `Desarrollo-de-gym-multiempresa`; aceptación/publicación por incrementos y CI del SHA exacto. Sin cobros reales ni nuevos recursos cloud; piloto con límiteUS$25/mes. Véanse los documentos centralizados `../documentos/GYMVIP_V7_ESTADO_INICIAL.md` y `../documentos/GYM-VIP-V7/PLAN_VALIDACION_CIERRE_V7.md` para evidencias y pendientes. No se modificó main o develop en este corte.
+
+
+Actualización V7: Android Debug y Release APROBADOS,255 pruebas/66 suites por variante,0 fallos/errores/omitidas y salida Gradle0. Misma campaña por variante; no APK nueva, iOS, dispositivo o entrega FCM. Integración SQL sigue BLOQUEADA por revisión automática de arranque PostgreSQL; excepción explícita solicitada, sin reintento o cluster iniciado.
+
+
+## V7 · validación local y publicación por PR
+
+La campaña completa del backend terminó el 08/12/2026 a las 17:05:36 (Lima): 1.235 pruebas, 0 fallos, 0 errores, 1 omisión de enlace simbólico Windows. PostgreSQL 18.7 temporal solo en loopback, esquema sintético recreado, Flyway hasta V85; apagado confirmado. No valida despliegue, pagos reales, emisión fiscal ni entrega FCM.
+
+Corregidos el conflicto entre cancelación Orders y retención de revisión, el contrato DTO de candidatos, permisos de escrituras operativas y fixtures de integración (actores explícitos, caja sandbox, turnos compatibles, preservación de recibos inmutables). UNKNOWN nunca se convierte en pago. Las revisiones independientes cubren áreas específicas; no equivalen a auditoría exhaustiva de todas las funciones acumuladas.
+
+Web: 356 casos, 355 aprobados y 1 omisión Windows, lint/build/arquitectura y 18 escenarios de permisos 390/1440 aprobados. Móvil: 255 pruebas en escritorio y en cada variante Android Debug/Release, sin fallos; no son 765 casos únicos. Comunicaciones: 13 pruebas simuladas aprobadas, sin envío real. La APK pública continúa siendo 1.1.18 build 20, anterior a estos cambios V7; no se publica una APK nueva en este corte.
+
+Los cambios se preparan en Desarrollo-de-gym-multiempresa hacia develop mediante PR borrador. No se fusiona ni despliega este incremento sin CI del HEAD exacto y autorización correspondiente. Cobros reales desactivados, sin recursos/SKU/escala nuevos; límite US$25/mes conservado sin certificación nueva del gasto real. Fases V7 abiertas según la matriz de aceptación, no se asigna porcentaje inventado.
