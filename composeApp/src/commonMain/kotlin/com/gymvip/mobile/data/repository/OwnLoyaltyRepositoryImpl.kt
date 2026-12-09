@@ -28,7 +28,7 @@ class OwnLoyaltyRepositoryImpl(private val api: MemberApi, private val database:
     @Serializable private data class Stored(val account: String, val origin: String, val client: String, val organization: String, val branch: String, val preparedAt: String, val command: OwnLoyaltyCommandDto)
     private suspend fun current(session: Session): Boolean = (tokens.getAccountId() == session.account && tokens.getAccessToken() == session.token
         && api.snapshotOrigin == session.origin && GymVipHttpClient.baseUrl.trimEnd('/') == session.origin
-        && tokens.getAccountRoles().all { it.equals("CLIENTE", ignoreCase = true) }
+        && tokens.getAccountRoles().let { roles -> roles.isNotEmpty() && roles.all { it.equals("CLIENTE", ignoreCase = true) } }
         && tokens.getAccountId() == session.account && tokens.getAccessToken() == session.token)
     private suspend fun capture(account: String): Session {
         val token = tokens.getAccessToken()?.takeIf { it.isNotBlank() } ?: throw AppError.Unauthorized()
