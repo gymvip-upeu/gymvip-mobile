@@ -158,7 +158,10 @@ kotlin {
             dependsOn(commonTest)
             dependencies { implementation(libs.sqldelight.sqlite.driver) }
         }
-        val desktopTest by getting { dependsOn(jvmTest) }
+        val desktopTest by getting {
+            dependsOn(jvmTest)
+            dependencies { implementation(compose.desktop.uiTestJUnit4) }
+        }
         val androidUnitTest by getting { dependsOn(jvmTest) }
         val androidInstrumentedTest by getting {
             dependencies {
