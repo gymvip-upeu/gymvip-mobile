@@ -152,3 +152,13 @@ Corregidos el conflicto entre cancelación Orders y retención de revisión, el 
 Web: 356 casos, 355 aprobados y 1 omisión Windows, lint/build/arquitectura y 18 escenarios de permisos 390/1440 aprobados. Móvil: 255 pruebas en escritorio y en cada variante Android Debug/Release, sin fallos; no son 765 casos únicos. Comunicaciones: 13 pruebas simuladas aprobadas, sin envío real. La APK pública continúa siendo 1.1.18 build 20, anterior a estos cambios V7; no se publica una APK nueva en este corte.
 
 Los cambios se preparan en Desarrollo-de-gym-multiempresa hacia develop mediante PR borrador. No se fusiona ni despliega este incremento sin CI del HEAD exacto y autorización correspondiente. Cobros reales desactivados, sin recursos/SKU/escala nuevos; límite US$25/mes conservado sin certificación nueva del gasto real. Fases V7 abiertas según la matriz de aceptación, no se asigna porcentaje inventado.
+
+### V7: contratos de fidelización y campañas
+
+La app rechaza respuestas o cachés que afirmen consentimiento de campañas activado con revisión cero. El consentimiento desactivado por defecto sigue siendo válido. Las cachés anteriores sin progreso/campañas continúan siendo legibles como datos guardados, sin inventar niveles o consentimiento.
+
+Doce pruebas comunes cubren identidad/ámbito, saldo frente a acumulado, progreso incoherente, nivel histórico discordante, límites del feed, compatibilidad de caché y umbrales0/499/500/1999/2000/Int.MAX. El fallo original del consentimiento se reprodujo en escritorio antes del ajuste. La suite completa local y CI Android/escritorio deben aprobarse antes de integrar; su evidencia se conserva en el PR.
+
+El cambio se limita al mapper existente, sin modificar almacenamiento, fórmulas, permisos, dependencias o versión de APK. No acredita todo el recorrido offline, revocaciones remotas, entrega de push o una nueva publicación firmada. Sin despliegues o cobros reales nuevos; límiteUS$25/mes conservado.
+
+Validación local del incremento: desktopTest267/267,68suites,0fallos/errores/omitidas, incluida la regresión original y los otros11 casos nuevos. Revisión estática independiente sin P1/P2. Android y CI del HEAD publicado se recogerán en el PR; esto todavía no representa una APK de producción nueva.
