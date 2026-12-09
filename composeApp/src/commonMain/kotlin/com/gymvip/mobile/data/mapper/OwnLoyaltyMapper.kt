@@ -22,7 +22,9 @@ fun OwnLoyaltyDto.toOwnLoyalty(account: String, origin: String, cached: Boolean 
     if (mappedProgress != null && mappedProgress != expected || !cached && (mappedProgress == null || campaigns == null)) invalid()
     val feed = campaigns
     if (feed != null) {
-        if (feed.preference.policyVersion != "CRM_IN_APP_V1" || feed.preference.revision < 0 || feed.items.size > 10 || !feed.preference.enabled && (feed.items.isNotEmpty() || feed.hasMore)) invalid()
+        if (feed.preference.policyVersion != "CRM_IN_APP_V1" || feed.preference.revision < 0
+            || feed.preference.enabled && feed.preference.revision == 0 || feed.items.size > 10
+            || !feed.preference.enabled && (feed.items.isNotEmpty() || feed.hasMore)) invalid()
         feed.items.forEach { row ->
             if (!Regex("^CAM-[A-F0-9]{8}$").matches(row.code) || row.title.length !in 8..100 || row.message.length !in 10..1000) invalid()
             runCatching { LocalDate.parse(row.expiresOn) }.getOrElse { invalid() }
