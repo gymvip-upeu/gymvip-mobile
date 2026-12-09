@@ -38,9 +38,9 @@ Requiere JDK 21, Gradle Wrapper 8.11.1 y Android SDK 34. Android admite API mín
 .\gradlew.bat :composeApp:assembleDebug
 ```
 
-Debug admite configurar la API con `gymvip.backendUrl`. Release fija la API HTTPS compilada mediante `gymvip.releaseBackendUrl`. `assembleRelease` requiere la configuración Firebase y el almacén de firma privado del equipo. Para distribuir una release verifica el código de versión, la URL compilada, la firma con `apksigner`, el tamaño, el certificado y el SHA-256. La APK publicada **1.1.17, build 19** pertenece al corte anterior. La rama prepara **1.1.18, build 20** con los cambios de afiliación/sede, caché y aislamiento offline; su publicación se acredita con el release y CI del corte, no solo con el número de versión. [Releases publicadas](https://github.com/gymvip-upeu/gymvip-mobile/releases)
+Debug admite configurar la API con `gymvip.backendUrl`. Release fija la API HTTPS compilada mediante `gymvip.releaseBackendUrl`. `assembleRelease` requiere la configuración Firebase y el almacén de firma privado del equipo. Para distribuir una release verifica el código de versión, la URL compilada, la firma con `apksigner`, el tamaño, el certificado y el SHA-256. La APK pública vigente es **1.1.18, build 20**. Esta rama prepara **1.1.19, build 21** con los cambios V7 integrados. El candidato firmado y su publicación se acreditan por separado con CI, fuente, firma y SHA-256; cambiar el número de versión no actualiza el manifiesto público. [Releases publicadas](https://github.com/gymvip-upeu/gymvip-mobile/releases)
 
-Android y escritorio tienen suites de host. iOS tiene código compartido y targets Kotlin, pero la compilación y distribución iOS siguen pendientes de validación en macOS/Xcode. La cámara nativa, el registro push y el almacenamiento de sesión requieren trabajo y pruebas en dispositivo. Los medios externos de ejercicios requieren licencia verificable.
+Android y escritorio tienen suites de host. El framework compartido de iOS se compila y verifica sin firma en CI macOS; la aplicación iOS firmada y la ejecución en un iPhone siguen pendientes. La cámara nativa, el registro push y el almacenamiento de sesión requieren trabajo y pruebas en dispositivo. Los medios externos de ejercicios requieren licencia verificable.
 
 ## Integración continua
 
@@ -170,3 +170,13 @@ La consulta propia de fidelización exige cuenta, token, origen y roles resuelto
 Los rechazos 401/403 eliminan solo el snapshot afectado de la cuenta/API. Ante 5xx puede consultarse la copia validada de solo lectura; no permite inscripciones. Los intentos inciertos de inscripción y consentimiento de campañas se conservan durante la pérdida de roles. Al recuperar la misma sesión autorizada, se reutilizan ruta, identificador y cuerpo exactos; otra operación permanece bloqueada hasta resolver la anterior.
 
 La prueba reproducible `OwnLoyaltyRepositoryTest` usa Ktor MockEngine y SQLite en memoria, sin servicios externos ni datos reales. Su aceptación y los límites físicos, de firma y proveedores se registran en `documentos/GYM-VIP-V7/PLAN_VALIDACION_CIERRE_V7.md` del espacio de trabajo. Esta corrección no publica una APK nueva ni activa cobros reales.
+
+## V7 · aceptación de pantallas y candidato 21
+
+`OwnLoyaltyViewModelTest` cubre ocho casos: errores parciales, caché de lectura, consentimiento/cancelación, envío único, recuperación del intento correcto, cambio de cuenta y cargas concurrentes. `OwnLoyaltyPanelTest` ejecuta seis casos sobre el composable real a 390/1440 px, comprueba botones y diálogos y guarda capturas en `composeApp/build/qa-loyalty/`. Los 14 casos dirigidos están aprobados; la suite completa y CI del commit de entrega se registran aparte.
+
+Los tests de pantalla usan `compose.desktop.uiTestJUnit4` de Compose 1.6.11 solo en `desktopTest`. No es dependencia del APK ni requiere cuentas, red o proveedores. La primera ejecución tuvo dos expectativas de texto incorrectas por omitir el prefijo de AppError.Sync; se corrigieron en el test, sin modificar la pantalla. La aceptación de Compose en escritorio no sustituye pruebas Android/iOS físicas, accesibilidad exhaustiva o entrega de push.
+
+El PR19 fue integrado con CI aprobado y autorización expresa. La build21 conserva Firebase, la firma del equipo y la API Azure del release; los medios de referencia sin licencia siguen desactivados. No activa cobros reales. El manifiesto público y la landing conservan la build20 hasta una publicación verificada. Los resultados y límites vigentes se centralizan en `documentos/GYM-VIP-V7/PLAN_VALIDACION_CIERRE_V7.md` del espacio de trabajo.
+
+Suite local final: **288/288 en 71 suites**, cero fallos, errores u omitidas. Incluye la comprobación reforzada de cancelación tras la revisión independiente, que quedó sin hallazgos importantes pendientes. CI del nuevo commit, firma del candidato y prueba física se acreditan por sus evidencias propias.
