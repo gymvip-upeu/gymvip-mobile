@@ -40,6 +40,7 @@ fun OwnMembershipAccessCard(state: MembershipUiState, onRetry: () -> Unit) {
                             MembershipAccessMode.FAMILY -> if (period.beneficiary) "Familiar · mi cobertura como beneficiario" else "Familiar · titular"
                             MembershipAccessMode.STUDENT -> "Estudiantil"
                             MembershipAccessMode.SESSIONS -> "Por sesiones"
+                            MembershipAccessMode.CORPORATE -> if (period.beneficiary) "Corporativo · mi cobertura nominada" else "Corporativo · período del pagador"
                         })
                         Text("Inicio: ${period.startDate} · Termina antes del: ${period.endExclusive}", style = MaterialTheme.typography.bodySmall)
                         Text(if (value.isCached) "Elegibilidad guardada: requiere conexión para confirmar"
@@ -48,6 +49,7 @@ fun OwnMembershipAccessCard(state: MembershipUiState, onRetry: () -> Unit) {
                             else "No elegible en la fecha de consulta. Revisa vigencia, acreditación o saldo con Recepción.",
                             color = if (!value.isCached && period.eligibleToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                         if (period.mode == MembershipAccessMode.FAMILY && !period.beneficiary) Text("Personas asignadas: ${period.assignedMembers} de ${period.maxMembers}, incluido titular.")
+                        if (period.mode == MembershipAccessMode.CORPORATE) Text("El pago centralizado no concede acceso al pagador. Cada persona necesita una nominación vigente para este período; Recepción gestiona los cambios.")
                         if (period.mode == MembershipAccessMode.SESSIONS) Text(if (period.remainingSessions == null) "Saldo de sesiones pendiente de confirmar."
                             else "Sesiones: ${period.usedSessions} usadas · ${period.remainingSessions} restantes de ${period.includedSessions}.")
                         if (period.mode == MembershipAccessMode.STUDENT) Text(value.studentValidUntil?.let { "Acreditación registrada hasta: $it. Su cobertura la valida el servidor." }
