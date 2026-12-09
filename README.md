@@ -162,3 +162,11 @@ Doce pruebas comunes cubren identidad/ámbito, saldo frente a acumulado, progres
 El cambio se limita al mapper existente, sin modificar almacenamiento, fórmulas, permisos, dependencias o versión de APK. No acredita todo el recorrido offline, revocaciones remotas, entrega de push o una nueva publicación firmada. Sin despliegues o cobros reales nuevos; límiteUS$25/mes conservado.
 
 Validación local del incremento: desktopTest267/267,68suites,0fallos/errores/omitidas, incluida la regresión original y los otros11 casos nuevos. Revisión estática independiente sin P1/P2. Android y CI del HEAD publicado se recogerán en el PR; esto todavía no representa una APK de producción nueva.
+
+## V7 · aislamiento de fidelización por sesión
+
+La consulta propia de fidelización exige cuenta, token, origen y roles resueltos exclusivamente de socio (`CLIENTE`). La ausencia de roles bloquea consultas, caché y recuperación de intentos; no concede acceso por omisión. Las comprobaciones se repiten después de recibir la respuesta para impedir que una sesión que perdió sus roles reemplace el snapshot anterior.
+
+Los rechazos 401/403 eliminan solo el snapshot afectado de la cuenta/API. Ante 5xx puede consultarse la copia validada de solo lectura; no permite inscripciones. Los intentos inciertos de inscripción y consentimiento de campañas se conservan durante la pérdida de roles. Al recuperar la misma sesión autorizada, se reutilizan ruta, identificador y cuerpo exactos; otra operación permanece bloqueada hasta resolver la anterior.
+
+La prueba reproducible `OwnLoyaltyRepositoryTest` usa Ktor MockEngine y SQLite en memoria, sin servicios externos ni datos reales. Su aceptación y los límites físicos, de firma y proveedores se registran en `documentos/GYM-VIP-V7/PLAN_VALIDACION_CIERRE_V7.md` del espacio de trabajo. Esta corrección no publica una APK nueva ni activa cobros reales.
