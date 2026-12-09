@@ -18,7 +18,9 @@ jobs:
     # Standard hosted runners are free for this public repository.
     # Do not silently consume billed minutes if its visibility changes.
     if: github.event.repository.private == false
-    runs-on: macos-15
+    # Keep a standard public runner; ARM64 capacity can cancel jobs before startup.
+    # Intel also cross-compiles the ARM64 simulator framework below.
+    runs-on: macos-15-intel
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4

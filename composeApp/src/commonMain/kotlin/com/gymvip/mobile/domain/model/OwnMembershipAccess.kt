@@ -1,6 +1,6 @@
 package com.gymvip.mobile.domain.model
 
-enum class MembershipAccessMode { INDIVIDUAL, FAMILY, STUDENT, SESSIONS }
+enum class MembershipAccessMode { INDIVIDUAL, FAMILY, STUDENT, SESSIONS, CORPORATE }
 
 data class OwnAccessPeriod(
     val id: String, val planName: String, val mode: MembershipAccessMode,

@@ -18,7 +18,8 @@ fun OwnMembershipAccessDto.toOwnAccess(account: String, cached: Boolean = false)
         val start = runCatching { LocalDate.parse(row.startDate) }.getOrElse { invalid() }
         val end = runCatching { LocalDate.parse(row.endExclusive) }.getOrElse { invalid() }
         val mode = runCatching { MembershipAccessMode.valueOf(row.mode) }.getOrElse { invalid() }
-        if (!id.matches(row.id) || row.planName.isBlank() || end <= start || row.maxMembers !in 1..20
+        val memberLimit = if (mode == MembershipAccessMode.CORPORATE) 200 else 20
+        if (!id.matches(row.id) || row.planName.isBlank() || end <= start || row.maxMembers !in 1..memberLimit
             || row.eligibleToday && (!row.paid || row.cancelled || today < start || today >= end)) invalid()
         if (mode == MembershipAccessMode.SESSIONS) {
             val total = row.includedSessions ?: invalid()
@@ -31,6 +32,9 @@ fun OwnMembershipAccessDto.toOwnAccess(account: String, cached: Boolean = false)
         } else if (row.includedSessions != null || row.usedSessions != null || row.remainingSessions != null) invalid()
         if (mode == MembershipAccessMode.FAMILY) {
             if (row.maxMembers < 2 || row.beneficiary && row.assignedMembers != null || !row.beneficiary && (row.assignedMembers == null || row.assignedMembers !in 1..row.maxMembers)) invalid()
+        } else if (mode == MembershipAccessMode.CORPORATE) {
+            // A payer's paid period is not an access grant. Preserve server eligibility and hide the roster.
+            if (row.assignedMembers != null) invalid()
         } else if (row.beneficiary || row.maxMembers != 1 || row.assignedMembers != null) invalid()
         OwnAccessPeriod(row.id, row.planName, mode, row.startDate, row.endExclusive, row.paid, row.cancelled, row.beneficiary,
             row.eligibleToday, row.maxMembers, row.assignedMembers, row.includedSessions, row.usedSessions, row.remainingSessions)

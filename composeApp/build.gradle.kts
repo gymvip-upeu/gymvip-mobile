@@ -158,7 +158,10 @@ kotlin {
             dependsOn(commonTest)
             dependencies { implementation(libs.sqldelight.sqlite.driver) }
         }
-        val desktopTest by getting { dependsOn(jvmTest) }
+        val desktopTest by getting {
+            dependsOn(jvmTest)
+            dependencies { implementation(compose.desktop.uiTestJUnit4) }
+        }
         val androidUnitTest by getting { dependsOn(jvmTest) }
         val androidInstrumentedTest by getting {
             dependencies {
@@ -182,8 +185,8 @@ android {
         buildConfigField("boolean", "REFERENCE_MEDIA_ENABLED", referenceMediaEnabled.toString())
         buildConfigField("String", "REFERENCE_MEDIA_BASE_URL", "\"${if(referenceMediaEnabled) referenceMediaBaseUrl else ""}\"")
         buildConfigField("String", "RECEPTION_WHATSAPP", "\"$receptionNumber\"")
-        versionCode = 20
-        versionName = "1.1.18"
+        versionCode = 21
+        versionName = "1.1.19"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
