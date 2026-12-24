@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class AuthUiState(
@@ -42,6 +43,52 @@ data class AuthUiState(
             ?: directoryAccountId?.takeIf { directoryOnly })?.takeIf { it.isNotBlank() }
 }
 
+private fun AuthUiState.clearSession(): AuthUiState = copy(
+    isLoading = false,
+    isAuthenticated = false,
+    directoryOnly = false,
+    directoryAccountId = null,
+    mustChangePassword = false,
+    mfaRequired = false,
+    mfaChallengeToken = null,
+    mfaEmail = null,
+    mfaMessage = null,
+    accessEmail = null,
+    isCachedOffline = false,
+    authenticatedProfile = null
+)
+
+internal fun AuthUiState.applyAuthState(state: AuthState, directoryAccountId: String? = null): AuthUiState =
+    when (state) {
+        AuthState.Idle -> this
+        AuthState.Loading -> copy(isLoading = true, errorMessage = null)
+        is AuthState.Error -> copy(isLoading = false, errorMessage = state.message)
+        AuthState.Unauthenticated -> clearSession()
+        AuthState.DirectoryOnly -> clearSession().copy(
+            directoryOnly = true,
+            directoryAccountId = directoryAccountId,
+            errorMessage = null
+        )
+        is AuthState.Authenticated -> clearSession().copy(
+            isAuthenticated = true,
+            isCachedOffline = state.isCachedOffline,
+            authenticatedProfile = state.profile,
+            errorMessage = null
+        )
+        is AuthState.MfaChallengeRequired -> clearSession().copy(
+            mfaRequired = true,
+            mfaChallengeToken = state.challengeToken,
+            mfaEmail = state.email,
+            mfaMessage = state.message,
+            errorMessage = null
+        )
+        is AuthState.PasswordChangeRequired -> clearSession().copy(
+            mustChangePassword = true,
+            accessEmail = state.email,
+            errorMessage = null
+        )
+    }
+
 class AuthViewModel(
     private val loginUseCase: LoginUseCase,
     private val activateAccountUseCase: ActivateAccountUseCase,
@@ -62,81 +109,8 @@ class AuthViewModel(
         }
 
         authRepository.getAuthState().onEach { state ->
-            when (state) {
-                AuthState.DirectoryOnly -> {
-                    val directoryAccountId = authRepository.getStoredAccountId()
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        isAuthenticated = false,
-                        directoryOnly = true,
-                        directoryAccountId = directoryAccountId,
-                        mustChangePassword = false,
-                        mfaRequired = false,
-                        authenticatedProfile = null,
-                        errorMessage = null
-                    )
-                }
-                is AuthState.Loading -> {
-                    _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
-                }
-                is AuthState.Authenticated -> {
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        isAuthenticated = true,
-                        directoryOnly = false,
-                        directoryAccountId = null,
-                        mustChangePassword = false,
-                        mfaRequired = false,
-                        mfaChallengeToken = null,
-                        mfaEmail = null,
-                        mfaMessage = null,
-                        accessEmail = null,
-                        isCachedOffline = state.isCachedOffline,
-                        authenticatedProfile = state.profile,
-                        errorMessage = null
-                    )
-                }
-                is AuthState.MfaChallengeRequired -> {
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        isAuthenticated = false,
-                        mfaRequired = true,
-                        mfaChallengeToken = state.challengeToken,
-                        mfaEmail = state.email,
-                        mfaMessage = state.message,
-                        errorMessage = null
-                    )
-                }
-                is AuthState.PasswordChangeRequired -> {
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        isAuthenticated = false,
-                        mustChangePassword = true,
-                        accessEmail = state.email,
-                        authenticatedProfile = null,
-                        errorMessage = null
-                    )
-                }
-                is AuthState.Unauthenticated -> {
-                    _uiState.value = _uiState.value.copy(
-                        directoryOnly = false,
-                        directoryAccountId = null,
-                        isLoading = false,
-                        isAuthenticated = false,
-                        mustChangePassword = false,
-                        accessEmail = null,
-                        isCachedOffline = false,
-                        authenticatedProfile = null
-                    )
-                }
-                is AuthState.Error -> {
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        errorMessage = state.message
-                    )
-                }
-                AuthState.Idle -> Unit
-            }
+            val directoryAccountId = if (state == AuthState.DirectoryOnly) authRepository.getStoredAccountId() else null
+            _uiState.update { it.applyAuthState(state, directoryAccountId) }
         }.launchIn(scope)
 
         checkSession()
