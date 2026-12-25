@@ -24,11 +24,11 @@ class AuthSessionStateTest {
 
     @Test
     fun passwordChangeAndDirectoryStatesDoNotShareAccountState() {
-        val directory = AuthUiState().applyAuthState(AuthState.DirectoryOnly, "directory-account")
+        val directory = AuthUiState().applyAuthState(AuthState.DirectoryOnly("directory-account"))
         val password = directory.applyAuthState(
             AuthState.PasswordChangeRequired("other-account", "other@example.test")
         )
-        val nextDirectory = password.applyAuthState(AuthState.DirectoryOnly, "next-account")
+        val nextDirectory = password.applyAuthState(AuthState.DirectoryOnly("next-account"))
 
         assertFalse(password.directoryOnly)
         assertNull(password.preferenceAccountId)

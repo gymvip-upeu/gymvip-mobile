@@ -3,6 +3,7 @@ package com.gymvip.mobile.util
 import com.gymvip.mobile.BuildConfig
 
 actual val isDevelopmentBuild: Boolean = BuildConfig.DEBUG
+actual val isLocalQaBuild: Boolean = BuildConfig.LOCAL_QA_BUILD
 actual val installedAndroidVersionCode: Int? = BuildConfig.VERSION_CODE
 actual val installedAppVersionName: String? = BuildConfig.VERSION_NAME
 

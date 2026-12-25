@@ -58,15 +58,15 @@ private fun AuthUiState.clearSession(): AuthUiState = copy(
     authenticatedProfile = null
 )
 
-internal fun AuthUiState.applyAuthState(state: AuthState, directoryAccountId: String? = null): AuthUiState =
+internal fun AuthUiState.applyAuthState(state: AuthState): AuthUiState =
     when (state) {
         AuthState.Idle -> this
         AuthState.Loading -> copy(isLoading = true, errorMessage = null)
         is AuthState.Error -> copy(isLoading = false, errorMessage = state.message)
         AuthState.Unauthenticated -> clearSession()
-        AuthState.DirectoryOnly -> clearSession().copy(
+        is AuthState.DirectoryOnly -> clearSession().copy(
             directoryOnly = true,
-            directoryAccountId = directoryAccountId,
+            directoryAccountId = state.accountId,
             errorMessage = null
         )
         is AuthState.Authenticated -> clearSession().copy(
@@ -109,8 +109,7 @@ class AuthViewModel(
         }
 
         authRepository.getAuthState().onEach { state ->
-            val directoryAccountId = if (state == AuthState.DirectoryOnly) authRepository.getStoredAccountId() else null
-            _uiState.update { it.applyAuthState(state, directoryAccountId) }
+            _uiState.update { it.applyAuthState(state) }
         }.launchIn(scope)
 
         checkSession()

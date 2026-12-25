@@ -49,6 +49,7 @@ import com.gymvip.mobile.presentation.screen.settings.SettingsPage
 import com.gymvip.mobile.presentation.theme.accentForeground
 import com.gymvip.mobile.presentation.viewmodel.PreferencesViewModel
 import com.gymvip.mobile.util.isDevelopmentBuild
+import com.gymvip.mobile.util.isLocalQaBuild
 import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -348,7 +349,7 @@ fun PreferencesScreen(
         // ==========================================
         // 4. SERVIDOR API (SOLO DESARROLLO)
         // ==========================================
-        if (isDevelopmentBuild && canViewTechnicalDiagnostics) {
+        if (isDevelopmentBuild && !isLocalQaBuild && canViewTechnicalDiagnostics) {
             Spacer(modifier = Modifier.height(20.dp))
             Text(
                 text = "ENTORNO / SERVIDOR API (Desarrollo)",

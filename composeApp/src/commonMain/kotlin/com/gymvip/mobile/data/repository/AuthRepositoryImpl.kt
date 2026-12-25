@@ -60,7 +60,7 @@ class AuthRepositoryImpl(
                 return true
             }
             if (serverProfile?.directoryOnly == true) {
-                _authState.value = AuthState.DirectoryOnly
+                _authState.value = AuthState.DirectoryOnly(accountId)
                 return true
             }
             val serverRoles = serverProfile?.normalizedRoles().orEmpty()
@@ -233,7 +233,7 @@ class AuthRepositoryImpl(
                 }
 
                 if (dto.directoryOnly) {
-                    _authState.value = AuthState.DirectoryOnly
+                    _authState.value = AuthState.DirectoryOnly(accountId)
                     return@fold Result.failure(DirectorySessionStarted())
                 }
 

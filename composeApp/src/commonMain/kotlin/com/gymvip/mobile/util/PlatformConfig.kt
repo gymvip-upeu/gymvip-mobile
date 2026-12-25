@@ -6,6 +6,7 @@ package com.gymvip.mobile.util
  * y restringe conexiones estrictamente a endpoints oficiales HTTPS de GYM VIP.
  */
 expect val isDevelopmentBuild: Boolean
+expect val isLocalQaBuild: Boolean
 expect val installedAndroidVersionCode: Int?
 expect val installedAppVersionName: String?
 

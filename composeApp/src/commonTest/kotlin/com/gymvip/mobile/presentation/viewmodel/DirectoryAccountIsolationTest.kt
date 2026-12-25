@@ -35,31 +35,31 @@ class DirectoryAccountIsolationTest {
         val repository = DirectoryAuthRepository()
         val viewModel = AuthViewModel(LoginUseCase(repository), ActivateAccountUseCase(repository), repository, backgroundScope)
         runCurrent()
-        repository.accountId = "account-a"
-        repository.state.value = AuthState.DirectoryOnly
+        repository.state.value = AuthState.DirectoryOnly("account-a")
         runCurrent()
         assertEquals("account-a", viewModel.uiState.value.directoryAccountId)
         assertTrue(viewModel.uiState.value.directoryOnly)
         assertFalse(viewModel.uiState.value.isAuthenticated)
         assertNull(viewModel.uiState.value.authenticatedProfile)
 
+        repository.state.value = AuthState.DirectoryOnly("account-b")
+        runCurrent()
+        assertEquals("account-b", viewModel.uiState.value.directoryAccountId)
+        assertEquals("account-b", viewModel.uiState.value.preferenceAccountId)
+        assertFalse(viewModel.uiState.value.isAuthenticated)
+
         repository.state.value = AuthState.Unauthenticated
         runCurrent()
         assertNull(viewModel.uiState.value.directoryAccountId)
-        repository.accountId = "account-b"
-        repository.state.value = AuthState.DirectoryOnly
-        runCurrent()
-        assertEquals("account-b", viewModel.uiState.value.directoryAccountId)
-        assertFalse(viewModel.uiState.value.isAuthenticated)
+        assertNull(viewModel.uiState.value.preferenceAccountId)
     }
 }
 
 private class DirectoryAuthRepository : AuthRepository {
     val state = MutableStateFlow<AuthState>(AuthState.Unauthenticated)
-    var accountId: String? = null
     var loginIdentifier: String? = null
     override fun getAuthState() = state
-    override suspend fun getStoredAccountId() = accountId
+    override suspend fun getStoredAccountId(): String? = error("Directory identity must travel with its auth event")
     override suspend fun checkExistingSession() = false
     override suspend fun getRememberedIdentifier(): String? = null
     override suspend fun saveRememberedIdentifier(identifier: String) {}

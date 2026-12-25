@@ -3,6 +3,7 @@ package com.gymvip.mobile.data.remote.api
 import com.gymvip.mobile.data.local.SecureTokenStore
 import com.gymvip.mobile.domain.error.AppError
 import com.gymvip.mobile.util.isDevelopmentBuild
+import com.gymvip.mobile.util.isLocalQaBuild
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
@@ -36,14 +37,14 @@ object GymVipHttpClient {
      * En desarrollo (Debug), permite alternar entre endpoints de prueba.
      */
     var baseUrl: String
-        get() = BackendEndpointPolicy.resolve(PRODUCTION_SERVER_URL, isDevelopmentBuild, _customBaseUrl)
+        get() = BackendEndpointPolicy.resolve(PRODUCTION_SERVER_URL, isDevelopmentBuild, _customBaseUrl, isLocalQaBuild)
         set(value) {
-            if (isDevelopmentBuild) _customBaseUrl = BackendEndpointPolicy.resolve(PRODUCTION_SERVER_URL, true, value)
+            if (isDevelopmentBuild && !isLocalQaBuild) _customBaseUrl = BackendEndpointPolicy.resolve(PRODUCTION_SERVER_URL, true, value)
         }
 
     /** JWTs are bound to the exact protocol, host and port of the current backend. */
     fun isAuthorizedOrigin(requestUrl: Url, configuredBaseUrl: String = baseUrl): Boolean =
-        BackendEndpointPolicy.authorized(requestUrl, if (isDevelopmentBuild) configuredBaseUrl else baseUrl)
+        BackendEndpointPolicy.authorized(requestUrl, if (isDevelopmentBuild && !isLocalQaBuild) configuredBaseUrl else baseUrl)
     fun create(
         engine: HttpClientEngine = getPlatformHttpEngine(),
         tokenStore: SecureTokenStore? = null,
@@ -57,6 +58,7 @@ object GymVipHttpClient {
         }
 
         return HttpClient(engine) {
+            followRedirects = !isLocalQaBuild
             install(ContentNegotiation) {
                 json(jsonConfig)
             }
@@ -71,6 +73,9 @@ object GymVipHttpClient {
                 val session = createClientPlugin("GymVipSession") {
                     onRequest { request, _ ->
                         val target = request.url.build()
+                        if (isLocalQaBuild && !isAuthorizedOrigin(target)) {
+                            throw AppError.Network("Esta compilación solo se conecta al servidor de QA local.")
+                        }
                         val expectedAccount = request.attributes.getOrNull(expectedAccountId)
                         val path = target.encodedPath
                         val publicRead = path.startsWith("/api/v1/public/") || request.method == io.ktor.http.HttpMethod.Get &&

@@ -4,6 +4,7 @@ import com.gymvip.mobile.data.remote.api.GymVipHttpClient
 import com.gymvip.mobile.domain.repository.ConfigRepository
 import com.gymvip.mobile.domain.repository.PreferredBranch
 import com.gymvip.mobile.util.isDevelopmentBuild
+import com.gymvip.mobile.util.isLocalQaBuild
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -92,7 +93,7 @@ class PreferencesViewModel(
     }
 
     fun setServer(serverUrl: String) {
-        if (isDevelopmentBuild) {
+        if (isDevelopmentBuild && !isLocalQaBuild) {
             GymVipHttpClient.baseUrl = serverUrl
             _uiState.value = _uiState.value.copy(currentServer = serverUrl)
         }

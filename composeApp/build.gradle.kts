@@ -16,7 +16,9 @@ plugins {
 
 val firebaseConfigPresent = listOf("google-services.json", "src/debug/google-services.json", "src/release/google-services.json")
     .any { file(it).isFile }
+val localQaBuild = providers.gradleProperty("gymvip.localQa").orNull?.toBooleanStrict() ?: false
 val firebaseEnabled = providers.gradleProperty("gymvip.firebase").orNull?.toBooleanStrictOrNull() ?: firebaseConfigPresent
+require(!localQaBuild || !firebaseEnabled) { "QA local requiere -Pgymvip.firebase=false." }
 if (firebaseEnabled) {
     require(firebaseConfigPresent) { "Firebase requiere google-services.json del proyecto del equipo." }
     apply(plugin = "com.google.gms.google-services")
@@ -29,9 +31,16 @@ val localBuildProperties = Properties().apply {
 val debugBackendUrl = providers.gradleProperty("gymvip.backendUrl")
     .orElse(localBuildProperties.getProperty("gymvip.backendUrl", "https://gymvip-backend.onrender.com")).get()
 require(debugBackendUrl.matches(Regex("https?://[A-Za-z0-9.:-]+"))) { "gymvip.backendUrl debe ser una URL HTTP(S) sin credenciales." }
+if (localQaBuild) {
+    val endpoint = URI(debugBackendUrl)
+    require(endpoint.scheme == "http" && endpoint.host in setOf("127.0.0.1", "10.0.2.2") && endpoint.port in 1..65535) {
+        "QA local requiere un endpoint HTTP explícito en 127.0.0.1 o 10.0.2.2 con puerto."
+    }
+}
 val releaseBackendUrl = providers.gradleProperty("gymvip.releaseBackendUrl").orElse("https://gymvip-api-pilot.salmonwave-b60d55e2.westus.azurecontainerapps.io").get()
 val referenceMediaEnabled = providers.gradleProperty("gymvip.referenceMediaEnabled").orNull?.toBooleanStrictOrNull() ?: false
 val referenceMediaBaseUrl = providers.gradleProperty("gymvip.referenceMediaBaseUrl").orElse("").get()
+require(!localQaBuild || !referenceMediaEnabled) { "QA local requiere medios de referencia desactivados." }
 if (referenceMediaEnabled) {
     val licenseFile = providers.gradleProperty("gymvip.referenceMediaLicenseFile").orNull
     require(!licenseFile.isNullOrBlank() && file(licenseFile).isFile) { "Los medios de referencia requieren la licencia privada del titular." }
@@ -39,9 +48,14 @@ if (referenceMediaEnabled) {
     require(mediaUri.scheme == "https" && !mediaUri.host.isNullOrBlank() && mediaUri.userInfo == null && mediaUri.query == null && mediaUri.fragment == null && !referenceMediaBaseUrl.contains('"')) { "Configura el CDN HTTPS de medios autorizados, sin credenciales." }
 }
 require(releaseBackendUrl.matches(Regex("https://[A-Za-z0-9.:-]+"))) { "gymvip.releaseBackendUrl debe ser HTTPS sin credenciales." }
-val debugAppId = providers.gradleProperty("gymvip.debugApplicationId").orElse("com.gymvip.mobile").get()
+val debugAppId = providers.gradleProperty("gymvip.debugApplicationId")
+    .orElse(if (localQaBuild) "com.gymvip.mobile.localqa" else "com.gymvip.mobile").get()
 require(debugAppId == "com.gymvip.mobile" || debugAppId.startsWith("com.gymvip.mobile.")) { "Identificador Android inválido" }
-val receptionNumber = providers.gradleProperty("gymvip.receptionWhatsApp").orElse("+51905436989").get()
+require(!localQaBuild || debugAppId == "com.gymvip.mobile.localqa") {
+    "QA local usa su propio identificador de aplicación, com.gymvip.mobile.localqa."
+}
+val receptionNumber = if (localQaBuild) "+12025550112"
+    else providers.gradleProperty("gymvip.receptionWhatsApp").orElse("+51905436989").get()
 require(receptionNumber.matches(Regex("[+]?[0-9]{8,15}"))) { "Número de recepción inválido" }
 
 kotlin {
@@ -179,6 +193,7 @@ android {
 
     defaultConfig {
         applicationId = "com.gymvip.mobile"
+        manifestPlaceholders["gymvipAppLabel"] = "GYM VIP"
         minSdk = 24
         targetSdk = 34
         buildConfigField("boolean", "FIREBASE_ENABLED", firebaseEnabled.toString())
@@ -241,11 +256,14 @@ android {
     buildTypes {
         getByName("release") {
             isMinifyEnabled = false
+            buildConfigField("boolean", "LOCAL_QA_BUILD", "false")
             buildConfigField("String", "DEFAULT_SERVER_URL", "\"$releaseBackendUrl\"")
             signingConfig = signingConfigs.getByName("release")
         }
         getByName("debug") {
             isDebuggable = true
+            buildConfigField("boolean", "LOCAL_QA_BUILD", localQaBuild.toString())
+            if (localQaBuild) manifestPlaceholders["gymvipAppLabel"] = "GYM VIP QA local"
             applicationIdSuffix = debugAppId.removePrefix("com.gymvip.mobile").ifBlank { null }
             signingConfig = signingConfigs.getByName("debug")
             buildConfigField("String", "DEFAULT_SERVER_URL", "\"$debugBackendUrl\"")
@@ -257,6 +275,7 @@ android {
         // La importación del IDE genera recursos/modelos de ambas variantes: eso no
         // produce un APK release y no debe exigir credenciales de firma.
         if (allTasks.any { it.project == project && it.name.matches(Regex("(assemble|bundle|package|validateSigning).*Release")) }) {
+            check(!localQaBuild) { "QA local solo admite empaquetado Debug." }
             val releaseSigning = signingConfigs.getByName("release")
             check(releaseSigning.storeFile?.isFile == true &&
                 !releaseSigning.storePassword.isNullOrBlank() &&

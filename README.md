@@ -186,3 +186,31 @@ El modelo y mapper aceptan CORPORATE1–200, conservan la elegibilidad del servi
 
 ## APK22 candidata verificada · 09/12/2026
 Android1.1.20/build22 preparada y publicada como candidata con autorización expresa: https://github.com/gymvip-upeu/gymvip-mobile/releases/tag/v1.1.20-build22 . Descarga directa: https://github.com/gymvip-upeu/gymvip-mobile/releases/download/v1.1.20-build22/GYM_VIP_1.1.20_build22.apk . Fuente exacta bf3dbff0250eae17efe22efa9a886a047f3f1a8f, firma v2/v3 y certificado anterior, no debug, API Azure y proyección corporativa comprobadas en DEX, VCS embebido y tests excluidos.37.033.729bytes; SHA-256 4f4028ecc6d7fba3b2af909215c57e00e7a6cab39fc896fc18ac82a417902816. CI Android/KMP e iOS-framework de esa fuente aprobados y descarga anónima íntegra verificada. Instalar como actualización sin borrar datos. Conserva estable/latest y manifiesto público; dispositivo físico y app iOS firmada no acreditados. Este README posterior no modifica el APK publicado. API/portal corporativos ya publicados en Azure; el límite de infraestructura sigue25USD/mes, sin pagos reales.
+
+## APK Android para QA local
+
+Usa un checkout de la rama de QA y un backend de prueba con datos sintéticos. El endpoint debe escuchar en un puerto local de la computadora, por ejemplo `8081`. Escoge `127.0.0.1` para un dispositivo conectado mediante ADB reverse o `10.0.2.2` para un emulador Android autorizado. El modo QA requiere indicar el endpoint de forma explícita.
+
+```powershell
+$qaPort = 8081
+$qaHost = '127.0.0.1'
+.\gradlew.bat --offline --no-daemon --max-workers=1 `
+  '-Pandroid.builder.sdkDownload=false' '-Pgymvip.localQa=true' '-Pgymvip.firebase=false' `
+  "-Pgymvip.backendUrl=http://${qaHost}:$qaPort" :composeApp:assembleDebug
+```
+
+La salida es `composeApp/build/outputs/apk/debug/composeApp-debug.apk`. El identificador es `com.gymvip.mobile.localqa` y la etiqueta visible es **GYM VIP QA local**. Este modo separa la instalación y el almacenamiento de la app habitual. El cliente de la API acepta solo el origen local indicado en el build y tiene desactivadas las redirecciones HTTP. Firebase, los medios de referencia externos y el empaquetado Release quedan fuera del modo QA.
+
+### Instalación en un dispositivo autorizado
+
+```powershell
+adb devices -l
+$serial = 'identificador-del-dispositivo-de-prueba'
+adb -s $serial reverse tcp:8081 tcp:8081
+adb -s $serial install -r .\composeApp\build\outputs\apk\debug\composeApp-debug.apk
+adb -s $serial shell am start -n com.gymvip.mobile.localqa/com.gymvip.mobile.MainActivity
+```
+
+Con emulador y `10.0.2.2`, omite `adb reverse`. Valida inicio y cierre de sesión con cuentas sintéticas. Comprueba que cambiar de cuenta no restaure datos de la anterior. Para probar una interrupción, detén solo el backend de prueba, verifica el estado de conexión y vuelve a levantarlo. Los pagos y enlaces a proveedores externos requieren sus propias pruebas controladas.
+
+Al terminar, ejecuta `adb -s $serial reverse --remove tcp:8081` si configuraste ese puerto. Para comprobar el artefacto sin instalarlo, ejecuta `apksigner verify --verbose <apk>` y `aapt dump badging <apk>` desde el SDK existente. Windows permite las pruebas de escritorio y el empaquetado Android. La compilación y la instalación de iOS requieren macOS y Xcode.
